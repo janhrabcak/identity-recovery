@@ -1820,6 +1820,8 @@ var qrcodegen;
     let currentPayload = null;
     let usedCodeIndices = new Set();
     let vaultSessionStorageKey = "recovery_used_codes";
+    let activeTotpList = [];
+    let totpInterval = null;
 
     // Untrusted terminal clipboard auto-scrubbing state
     let clipboardScrubTimer = null;
@@ -3030,8 +3032,6 @@ var qrcodegen;
       }
     }
 
-    let activeTotpList = [];
-
     async function updateAllTOTPs() {
       if (activeTotpList.length === 0) return;
       const now = Date.now();
@@ -3183,8 +3183,6 @@ var qrcodegen;
       return code.toString().padStart(6, "0");
     }
 
-    let totpInterval = null;
-
     async function updateTOTPs() {
       await updateAllTOTPs();
     }
@@ -3228,7 +3226,7 @@ var qrcodegen;
 
     function exportJson() {
       if (!currentPayload) return;
-      if (confirm("WARNING: You are exporting a plaintext JSON file containing all secrets. You MUST securely shred this file after use. Proceed?")) {
+      if (confirm("WARNING: Exporting plaintext JSON saves unencrypted secrets to this computer's download directory. If using a borrowed or public terminal, prefer copying individual fields or printing paper copies instead. Proceed with download?")) {
         const dataStr = JSON.stringify(currentPayload, null, 2);
         const blob = new Blob([dataStr], { type: "application/json" });
         const url = URL.createObjectURL(blob);

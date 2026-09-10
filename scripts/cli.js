@@ -278,7 +278,7 @@ async function main() {
   console.log('=============================================================');
   console.log(`Add the following TXT record to your DNS provider (Cloudflare, Route 53, Namecheap, etc.):\n`);
   console.log(`  Record Type:  TXT`);
-  console.log(`  Record Name:  ${recoveryDomain.split('.')[0]} (or full domain: ${recoveryDomain})`);
+  console.log(`  Record Name:  ${recoveryDomain} (or '${recoveryDomain.split('.')[0]}' depending on your DNS provider)`);
   console.log(`  TTL:          120 seconds (or Auto)`);
   console.log(`  Value:`);
   console.log(`-------------------------------------------------------------`);

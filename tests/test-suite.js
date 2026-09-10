@@ -394,6 +394,8 @@ async function runTests() {
   if (!builderHtml.includes("DEFAULT_INDEX_TEMPLATE_B64")) {
     throw new Error("Test 17 Failed: builder.html missing embedded default index.html template!");
   }
+  console.log("✓ Test 17 Passed: Offline Vault Builder integrity and security verified.");
+
   // Test 18: Multi-Provider Edge Security Parity (Cloudflare, Vercel, Netlify)
   console.log("\n[Test 18] Multi-Provider Edge Security Parity Verification");
   const VERCEL_CONFIG_PATH = path.join(REPO_ROOT, 'vercel.json');
