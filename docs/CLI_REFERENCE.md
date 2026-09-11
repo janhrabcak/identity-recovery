@@ -15,7 +15,7 @@ npx github:janhrabcak/identity-recovery
 ### What the 1-Command CLI Automates:
 1. **Zero Git Clone:** Runs instantly via `npx` without needing to clone or manage a local Git repository.
 2. **Interactive Setup Wizard:** Automatically creates a starter `payload.json` template or uses your existing credentials file.
-3. **Diceware Passphrase Handling:** Generates a cryptographically secure 8-word Diceware passphrase (~80 bits entropy) or strictly validates your custom passphrase (minimum 6 words).
+3. **Diceware Passphrase Handling:** Generates a cryptographically secure 6-word Diceware passphrase (~77.5 bits entropy) or strictly validates your custom passphrase (minimum 6 words).
 4. **Offline WebCrypto Encryption:** Uses PBKDF2-SHA256 (600,000 rounds) and AES-GCM-256 to build the self-contained `index.html` Web Recovery Terminal (Pillar 1) and generates the secondary DNS TXT dead-drop ciphertext (Pillar 2).
 5. **Automated Verification:** Executes all 20 end-to-end cryptographic and edge security test suites before publishing.
 6. **Direct Edge Deployment:** Uploads directly to Cloudflare Pages, Netlify, or Vercel with zero Git secrets.
@@ -57,7 +57,7 @@ For users working within a cloned repository, air-gapped offline environments, o
 
 ### What `deploy.sh` Does Automatically:
 1. **Pre-flight Checks:** Verifies Git repository status, remote connectivity, and payload schema completeness.
-2. **Passphrase Ingestion:** Prompts with masked input, calculates Diceware entropy (minimum 6 words, 8 recommended for ~80 bits), and requires confirmation to avoid typos.
+2. **Passphrase Ingestion:** Prompts with masked input, calculates Diceware entropy (minimum 6 words for ~77.5 bits), and requires confirmation to avoid typos.
 3. **Offline WebCrypto Encryption:** Derives PBKDF2-600k keys and injects ciphertext directly into HTML.
 4. **Automated Verification:** Runs all 20 automated tests in `tests/test-suite.js` to guarantee cryptographic, edge security, and runtime integrity.
 5. **Edge Deployment:** Deploys directly via provider CLI or pushes to Git.

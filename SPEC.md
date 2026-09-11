@@ -62,8 +62,8 @@ identity-recovery/
 - **Key Derivation Function (KDF):** PBKDF2 with HMAC-SHA-256.
   - **Iterations:** 600,000 rounds (exceeding OWASP password storage recommendations).
   - **Salt:** 16 bytes (128 bits), cryptographically secure random.
-- **Key Material:** Memorized Diceware passphrase (minimum 6 words for ~60–77 bits entropy, recommended 8 words for ~80 bits entropy with built-in dictionary), strictly distinct from your password manager master password.
-  - **Entropy Validation Rules:** Validated at generation time for $\ge 6$ whitespace-delimited words (minimum required; $\ge 8$ words categorized as "Strong"), $\ge 20$ characters total length, $\ge 4$ unique words, and $\ge 2$ characters per token.
+- **Key Material:** Memorized Diceware passphrase (minimum 6 words for ~77.5 bits entropy using the official 7,776-word EFF Large Diceware List), strictly distinct from your password manager master password.
+  - **Entropy Validation Rules:** Validated at generation time for $\ge 6$ whitespace-delimited words (minimum required and categorized as "Strong" with $\approx 77.55$ bits entropy), $\ge 20$ characters total length, $\ge 4$ unique words, and $\ge 2$ characters per token.
   - **Normalization:** Passphrases undergo Unicode NFKC normalization, leading/trailing whitespace trimming, and collapse of consecutive whitespace (`\s+` to `\u0020`) before key derivation to guarantee consistency across terminals.
 - **Serialized Binary Format:**
   ```text
@@ -284,7 +284,7 @@ Hardened Bash orchestration script for rotation and multi-provider production pu
 - **Runtime & Execution Model:** Standalone, single-file zero-dependency HTML application executable in any modern web browser via `file://` or local HTTP.
 - **Security Boundary:** Bound by strict CSP (`default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none';`), mathematically barring network transmission.
 - **Cryptographic Engine:** Executes browser-native WebCrypto (`window.crypto.subtle`) for PBKDF2-SHA-256 (600,000 rounds) key derivation and AES-GCM-256 authenticated encryption.
-- **CSPRNG Diceware Engine:** Generates 8-word Diceware phrases (~80 bits entropy) using `window.crypto.getRandomValues` and an embedded 1,000-word dictionary with real-time entropy evaluation.
+- **CSPRNG Diceware Engine:** Generates 6-word Diceware phrases (~77.5 bits entropy) using `window.crypto.getRandomValues` and an embedded 7,776-word EFF Large Wordlist with real-time entropy evaluation.
 - **Pre-Flight In-Memory Round-Trip Verification:** Automatically attempts decryption against the in-memory payload and validates the canary code prior to compiling the final output.
 - **Template Embedding & Override:** Ships with `public/index.html` embedded as Base64, with interactive drag-and-drop file input allowing custom template ingestion.
 - **Deployment & Dead-Drop Assistance:** Generates a downloadable `index.html` alongside pre-formatted manual deployment guides for Cloudflare Pages (Git & Direct Upload) and DNS TXT dead-drop tables with 1-click clipboard helpers.

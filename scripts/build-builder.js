@@ -27,100 +27,7 @@ if (!fs.existsSync(toolsDir)) {
   fs.mkdirSync(toolsDir, { recursive: true });
 }
 
-// Curated 1,000 common, friendly, unambiguous 4-8 letter English words for Diceware generator
-const DICEWARE_WORDS = [
-  "acorn", "action", "active", "actor", "admire", "admit", "adore", "advice", "afford", "afraid",
-  "agency", "agenda", "agent", "agile", "agree", "ahead", "aiming", "airport", "alarm", "alaska",
-  "alder", "alert", "alibi", "align", "allege", "alley", "allied", "alloy", "almost", "alpine",
-  "alter", "amaze", "amber", "amend", "amity", "amount", "amuse", "anchor", "angel", "angle",
-  "animal", "anklet", "annual", "answer", "anthem", "antique", "anvil", "anyhow", "anyone", "apiece",
-  "appeal", "appear", "append", "apple", "apron", "arcade", "archer", "arctic", "ardent", "arena",
-  "argue", "aridly", "armada", "armor", "aroma", "around", "arouse", "array", "arrest", "arrive",
-  "arrow", "arthur", "artist", "ascend", "ascent", "ashore", "asking", "asleep", "aspect", "aspire",
-  "assent", "assert", "assign", "assist", "assume", "assure", "aston", "astral", "atlas", "atom",
-  "atomic", "attach", "attack", "attain", "attend", "attic", "attire", "auburn", "auction", "audio",
-  "audit", "august", "auntie", "aurora", "author", "autism", "autumn", "avail", "avenue", "aviary",
-  "avocado", "avoid", "avowal", "await", "awake", "awaken", "award", "aware", "awash", "awhile",
-  "awning", "axle", "baboon", "backup", "badger", "baffle", "bagel", "baggage", "baker", "balance",
-  "balcony", "ballad", "ballet", "ballot", "balsam", "bamboo", "banana", "bandit", "banker", "banner",
-  "banquet", "barber", "barely", "bargain", "barker", "barley", "barnet", "baron", "barrel", "barter",
-  "basalt", "baseman", "basics", "basket", "bassoon", "baton", "batter", "battle", "beacon", "beagle",
-  "beanie", "bearing", "beast", "beauty", "beaver", "beckon", "bedbug", "bedford", "bedrock", "beeper",
-  "beetle", "before", "beggar", "behalf", "behave", "behold", "belief", "belittle", "belong", "beloved",
-  "belted", "bender", "bengal", "benign", "bequest", "berlin", "beside", "bestow", "bethel", "betray",
-  "better", "beyond", "biased", "biblical", "bicycle", "bidder", "bifocal", "bigot", "bikini", "billet",
-  "binary", "binder", "biology", "birch", "bishop", "bison", "bitter", "blaster", "blazer", "blender",
-  "blessing", "blimp", "blizzard", "blonde", "blossom", "blunder", "bobcat", "boggle", "boiler", "bonanza",
-  "bonding", "bonfire", "bonnet", "bonsai", "booklet", "boomer", "bootleg", "border", "boring", "botany",
-  "bottle", "bounce", "boundary", "bouquet", "bovine", "bowling", "boxcar", "boxing", "boyhood", "bracket",
-  "braided", "brainy", "bramble", "branch", "brandy", "brass", "bravery", "brawler", "breadth", "breaker",
-  "breeder", "breeze", "brewer", "bribe", "bridge", "brigade", "bright", "brilliant", "brimful", "brine",
-  "brisket", "bristle", "bronco", "bronze", "brother", "brush", "brutish", "bubble", "bucket", "buckle",
-  "budget", "buffalo", "buffet", "buggy", "builder", "bullet", "bumble", "bumper", "bundle", "bungee",
-  "bunker", "burden", "bureau", "burglar", "burnout", "burrito", "bursar", "busboy", "bushel", "bushy",
-  "bustle", "butler", "butter", "button", "buyer", "buzzard", "cabbage", "cabin", "cabinet", "cable",
-  "cactus", "cadet", "cadillac", "cafeteria", "calcium", "calendar", "calico", "caller", "calmly", "calorie",
-  "camera", "camper", "campus", "canal", "canary", "cancel", "candle", "candor", "canine", "canning",
-  "cannon", "canoe", "canopy", "canteen", "canvas", "canyon", "capable", "capital", "caprice", "captain",
-  "caption", "capture", "caravan", "carbon", "cardiac", "cardigan", "career", "careful", "cargo", "caribou",
-  "caring", "carnival", "carpenter", "carpet", "carrier", "carrot", "cartel", "carton", "carve", "cascade",
-  "cashier", "casino", "cassette", "castaway", "castle", "casual", "catalog", "catchy", "caterer", "catfish",
-  "cathode", "cattle", "caucus", "cauliflower", "causeway", "caution", "cavalry", "cavern", "ceasefire", "cedar",
-  "ceiling", "celebrate", "celery", "celestial", "cellar", "cement", "censor", "census", "central", "ceramic",
-  "cereal", "ceremony", "certain", "certify", "chalet", "chalk", "chamber", "champion", "channel", "chapel",
-  "chapter", "charcoal", "charge", "chariot", "charity", "charm", "charter", "chaser", "chateau", "checkup",
-  "cheddar", "cheering", "chemist", "cherry", "chestnut", "chevron", "chicken", "chicory", "chieftain", "childhood",
-  "chimney", "chimpanzee", "chisel", "chloride", "chocolate", "chorus", "chowder", "chrome", "chronic", "chubby",
-  "chuckle", "chunk", "church", "chutney", "cider", "cigar", "cinema", "cinnamon", "circle", "circuit",
-  "circular", "cistern", "citadel", "citizen", "citrus", "civics", "clamor", "clanking", "clarity", "classic",
-  "clatter", "clavicle", "cleanup", "clearance", "clearing", "clever", "client", "climate", "climax", "clinic",
-  "clipping", "cloak", "clobber", "clock", "closet", "closure", "clothes", "cloud", "clover", "cluster",
-  "clutch", "coastal", "coaster", "cobalt", "cobbler", "cobra", "cobweb", "cockpit", "coconut", "cocoon",
-  "codebook", "coffee", "cognac", "cohesion", "coiling", "coinage", "coldness", "collage", "collapse", "colleague",
-  "collector", "college", "collie", "cologne", "colonel", "colony", "column", "combat", "combine", "comedian",
-  "comfort", "comic", "command", "commence", "commerce", "commute", "compact", "companion", "company", "compass",
-  "compile", "complain", "complex", "composer", "compost", "compute", "comrade", "conceal", "concede", "concept",
-  "concerto", "conclude", "concrete", "condor", "conduct", "conduit", "confess", "confetti", "confide", "confirm",
-  "conform", "confuse", "conga", "conical", "connect", "conquer", "consent", "console", "constant", "consult",
-  "consume", "contact", "contain", "content", "contest", "context", "continue", "contour", "contract", "contrary",
-  "contrast", "control", "convene", "convent", "converse", "convert", "convex", "convey", "convict", "convoy",
-  "cookout", "coolant", "cooling", "copper", "copilot", "cordial", "corkscrew", "cornbread", "cornea", "corner",
-  "cornet", "cornice", "coronet", "corporal", "correct", "corridor", "corrode", "corrupt", "corsair", "corset",
-  "cortex", "cosmic", "cosmos", "costume", "cottage", "cotton", "couch", "cougar", "counsel", "counter",
-  "countess", "country", "county", "coupling", "courage", "courier", "courtyard", "cousin", "covenant", "coverage",
-  "cowboy", "coworker", "coyote", "coziness", "cradle", "crafty", "crag", "cranberry", "crane", "crater",
-  "crawfish", "crayon", "creature", "credence", "credit", "creek", "creep", "crept", "crescent", "crest",
-  "crevice", "cricket", "crimson", "cripple", "crisis", "crispy", "criteria", "critic", "critter", "crockery",
-  "crocodile", "crocus", "croissant", "croquet", "crossbar", "crowbar", "crown", "crucial", "crucible", "crude",
-  "cruiser", "crumb", "crumpet", "crusade", "crush", "crust", "crystal", "cubicle", "cucumber", "cuddle",
-  "cueball", "cuisine", "culprit", "cultivate", "culture", "cumulus", "cupcake", "cupola", "curator", "curfew",
-  "curiosity", "curler", "curly", "currency", "current", "curriculum", "curry", "curse", "curtain", "curtsy",
-  "cushion", "custard", "custom", "cuticle", "cutlery", "cutlet", "cyber", "cycle", "cyclone", "cylinder",
-  "cymbal", "cynic", "cypress", "dagger", "daily", "dairy", "daisy", "damage", "damask", "damper",
-  "dancer", "dandelion", "dandruff", "dapper", "daredevil", "darkroom", "darling", "dashboard", "database", "datebook",
-  "daughter", "daunting", "dawdling", "daybreak", "daydream", "daylight", "daytime", "dazzle", "deacon", "deadlock",
-  "dealer", "dearborn", "debatable", "debris", "debtor", "decade", "decency", "decibel", "decide", "decimal",
-  "decking", "declare", "decline", "decode", "decor", "decrease", "decree", "dedicate", "deduct", "deepen",
-  "defeat", "defect", "defend", "defense", "defer", "defiant", "deficit", "deflate", "deforest", "defrost",
-  "degree", "dejected", "delay", "delegate", "delight", "deliver", "delusion", "demand", "demerit", "demise",
-  "democrat", "demolish", "demon", "demote", "denial", "density", "dentist", "denture", "depart", "depend",
-  "depict", "deplete", "deploy", "deposit", "deprave", "depress", "deprive", "deputy", "derail", "derby",
-  "derive", "descend", "describe", "desert", "deserve", "design", "desire", "desktop", "despair", "destiny",
-  "destroy", "detail", "detain", "detect", "deter", "detour", "device", "devise", "devoid", "devote",
-  "devour", "dexter", "diagram", "dialysis", "diamond", "diaper", "diaphragm", "diary", "dibble", "dictate",
-  "dietary", "diffuse", "digest", "digital", "dignity", "dilemma", "dilute", "dimple", "diner", "dinghy",
-  "dinner", "dinosaur", "diode", "dioxide", "diploma", "director", "dirtbike", "disable", "disarm", "disaster",
-  "disciple", "disco", "discount", "discourse", "discover", "discuss", "disdain", "disguise", "dishcloth", "dislike",
-  "dismay", "dismiss", "disorder", "dispatch", "display", "disposal", "dispute", "disrupt", "distance", "distort",
-  "distress", "district", "disturb", "ditch", "ditto", "diver", "divide", "divine", "divorce", "dizzy",
-  "docking", "doctor", "document", "dodger", "doghouse", "dogwood", "dollhouse", "dolphin", "domain", "domestic",
-  "dominant", "domino", "donation", "donkey", "donor", "doorbell", "doorstep", "dormitory", "dosage", "double",
-  "doubter", "doughnut", "dovecote", "downhill", "downpour", "downstairs", "downtown", "dozenth", "drafty", "dragnet",
-  "dragon", "drainage", "dramatic", "drawback", "drawbridge", "drawer", "drawing", "dreamer", "dredge", "dresser",
-  "dressing", "driftwood", "drill", "driver", "droplet", "dropout", "drover", "drummer", "dryer", "dualism",
-  "duckling", "ductile", "duel", "duet", "duffel", "dugout", "dumpling", "dune", "dungeon", "duplex",
-  "duplicate", "durable", "duration", "dustpan", "duty", "dwarf", "dwelling", "dynamite", "dynamo", "dynasty"
-];
+import { DICEWARE_WORDS } from './diceware-words.js';
 
 const BUILDER_HTML = `<!DOCTYPE html>
 <html lang="en">
@@ -1060,7 +967,7 @@ const BUILDER_HTML = `<!DOCTYPE html>
         <div class="panel-header">
           <div>
             <h2 class="panel-title">🔑 Disaster Recovery Passphrase</h2>
-            <p class="panel-subtitle">A memorized Diceware passphrase (min 6 words, 8 recommended for ~80 bits entropy) that decrypts your offline vault on any borrowed browser.</p>
+            <p class="panel-subtitle">A memorized 6-word Diceware passphrase (~77.5 bits entropy) that decrypts your offline vault on any borrowed browser.</p>
           </div>
         </div>
 
@@ -1068,12 +975,12 @@ const BUILDER_HTML = `<!DOCTYPE html>
           <div class="form-group">
             <label for="passphrase">Emergency Passphrase</label>
             <div class="input-with-button">
-              <input type="password" id="passphrase" class="mono" placeholder="word1 word2 word3 word4 word5 word6..." autocomplete="off" autocorrect="off" spellcheck="false">
+              <input type="password" id="passphrase" class="mono" placeholder="word1 word2 word3 word4 word5 word6" autocomplete="off" autocorrect="off" spellcheck="false">
               <button type="button" class="btn btn-secondary" id="btn-toggle-passphrase" title="Show/Hide Passphrase">👁️</button>
             </div>
 
             <div class="validation-row" id="passphrase-validation">
-              <span class="badge badge-gray" id="badge-words">0 / 6+ words</span>
+              <span class="badge badge-gray" id="badge-words">0 / 6 words</span>
               <span class="badge badge-gray" id="badge-chars">0 / 20 chars</span>
               <span class="badge badge-gray" id="badge-unique">0 unique</span>
               <span class="badge badge-gray" id="badge-status">Entropy: Incomplete</span>
@@ -1445,14 +1352,11 @@ function updatePassphraseUI() {
   const bStatus = document.getElementById('badge-status');
   const sbStatus = document.getElementById('sidebar-passphrase-status');
 
-  if (evalRes.wordCount >= 8) {
-    bWords.innerText = '✓ ' + evalRes.wordCount + ' words (Strong)';
+  if (evalRes.wordCount >= 6) {
+    bWords.innerText = '✓ ' + evalRes.wordCount + ' / 6 words';
     bWords.className = 'badge badge-green';
-  } else if (evalRes.wordCount >= 6) {
-    bWords.innerText = '✓ ' + evalRes.wordCount + ' words (Valid)';
-    bWords.className = 'badge badge-cyan';
   } else {
-    bWords.innerText = evalRes.wordCount + ' / 6+ words';
+    bWords.innerText = evalRes.wordCount + ' / 6 words';
     bWords.className = 'badge badge-gray';
   }
 
@@ -1463,15 +1367,9 @@ function updatePassphraseUI() {
   bUnique.className = evalRes.uniqueCount >= 4 ? 'badge badge-green' : 'badge badge-gray';
 
   if (evalRes.valid) {
-    if (evalRes.wordCount >= 8) {
-      bStatus.innerText = '✓ Strong (~80 bits entropy)';
-      bStatus.className = 'badge badge-green';
-      if (sbStatus) sbStatus.innerText = evalRes.wordCount + ' words • Strong';
-    } else {
-      bStatus.innerText = '✓ Valid (≥6 words)';
-      bStatus.className = 'badge badge-cyan';
-      if (sbStatus) sbStatus.innerText = evalRes.wordCount + ' words • Valid';
-    }
+    bStatus.innerText = '✓ Strong (~77.5 bits entropy)';
+    bStatus.className = 'badge badge-green';
+    if (sbStatus) sbStatus.innerText = evalRes.wordCount + ' words • Strong';
   } else if (evalRes.wordCount >= 4) {
     bStatus.innerText = 'Moderate entropy';
     bStatus.className = 'badge badge-amber';
@@ -1485,9 +1383,9 @@ function updatePassphraseUI() {
 
 function generateDiceware() {
   const words = [];
-  const randomIndices = new Uint32Array(8);
+  const randomIndices = new Uint32Array(6);
   window.crypto.getRandomValues(randomIndices);
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 6; i++) {
     const idx = randomIndices[i] % DICEWARE_WORDS.length;
     words.push(DICEWARE_WORDS[idx]);
   }
@@ -1495,7 +1393,7 @@ function generateDiceware() {
   document.getElementById('passphrase').value = phrase;
   document.getElementById('passphrase').type = 'text';
   updatePassphraseUI();
-  showToast('Generated 8-word Diceware phrase (~80 bits entropy)!');
+  showToast('Generated 6-word Diceware phrase (~77.5 bits entropy)!');
 }
 
 function escapeHtml(str) {

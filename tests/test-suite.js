@@ -165,8 +165,8 @@ async function runTests() {
   // Test 10: Diceware Passphrase Entropy Validation
   console.log("\n[Test 10] Diceware Passphrase Entropy Validation");
   const validEntropy = evaluatePassphraseEntropy("correct horse battery staple zebra guitar");
-  if (!validEntropy.valid || validEntropy.wordCount !== 6 || validEntropy.strength !== 'valid') {
-    throw new Error("Test 10 Failed: Valid 6-word Diceware phrase was rejected or did not have strength 'valid'!");
+  if (!validEntropy.valid || validEntropy.wordCount !== 6 || validEntropy.strength !== 'strong') {
+    throw new Error("Test 10 Failed: Valid 6-word Diceware phrase was rejected or did not have strength 'strong'!");
   }
 
   const strongEntropy = evaluatePassphraseEntropy("correct horse battery staple zebra guitar beacon alpine");

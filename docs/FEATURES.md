@@ -6,7 +6,7 @@
 
 ## 1. Minimalist Lock Screen & Live Diceware Counter
 - Clean, distraction-free UI eliminating cryptographic noise.
-- **Live Diceware Counter:** Real-time `X / 6+ words` badge turns cyan (`✓ X words (Valid)`) at 6–7 words and green (`✓ X words (Strong)`) at $\ge 8$ words.
+- **Live Diceware Counter:** Real-time `X / 6 words` badge turns green (`✓ 6 / 6 words`) when valid and strong (~77.5 bits entropy).
 - Masked password input with instant Show/Hide toggle.
 - Automatically handles Unicode NFKC normalization and whitespace collapsing.
 
@@ -69,7 +69,7 @@
 - **Strict Zero-Network CSP:** Configured with `default-src 'none'`, ensuring your credentials can never be leaked to any server.
 - **Split-Pane Ergonomics:** Replaces vertical form clutter with a persistent left rail (vault deck overview, quick-add palette, and master key status) and an active canvas.
 - **Real-Time Live Terminal Preview:** Displays an authentic, synchronized mockup of how the selected credential card appears inside the decrypted terminal ([`public/index.html`](../public/index.html)) before you encrypt.
-- **Embedded Diceware Engine:** Generates high-entropy 8-word phrases using `crypto.getRandomValues` and a curated dictionary, with live entropy indicators (words, characters, unique count).
+- **Embedded Diceware Engine:** Generates high-entropy 6-word phrases (~77.5 bits entropy) using `crypto.getRandomValues` and the official 7,776-word EFF Large Wordlist, with live entropy indicators (words, characters, unique count).
 - **Intelligent Input Parsing:** Auto-cleans and counts pasted Google backup codes, handles dynamic TOTP account seeds, and imports/exports schema JSON files.
 - **Pre-Flight In-Memory Verification:** Cryptographically tests decryption against the canary code in memory before allowing download.
 - **Interactive Deployment & DNS Card:** Pre-computes and displays your Cloudflare DNS TXT record with 1-click copy buttons for Host, TTL, and Base64 ciphertext.
