@@ -1776,7 +1776,8 @@ function renderLivePreview(cardId) {
 function addCard(type, data) {
   data = data || {};
   cardCounter++;
-  const cardId = data.id || ('card_' + cardCounter + '_' + Date.now().toString(36));
+  const fallbackId = 'card_' + cardCounter + '_' + Date.now().toString(36);
+  const cardId = data.id ? (String(data.id).replace(/[^a-zA-Z0-9_-]/g, '') || fallbackId) : fallbackId;
   const container = document.getElementById('cards-container');
 
   const card = document.createElement('div');
@@ -1958,8 +1959,14 @@ function addCard(type, data) {
       updateSidebarCardRow(cardId);
       renderLivePreview(cardId);
     };
-    if (data.seeds && typeof data.seeds === 'object') {
-      for (const [k, v] of Object.entries(data.seeds)) addRow(k, v);
+    if (Array.isArray(data.seeds)) {
+      data.seeds.forEach(function(s) {
+        if (s && typeof s === 'object') {
+          addRow(s.service || s.name || s.account || '', s.seed || s.secret || '');
+        }
+      });
+    } else if (data.seeds && typeof data.seeds === 'object') {
+      for (const [k, v] of Object.entries(data.seeds)) addRow(k, String(v));
     } else {
       addRow('Google', '');
     }
@@ -2236,15 +2243,17 @@ function loadSampleData() {
   showToast('Loaded sample credential cards!');
 }
 
-function clearAll() {
-  if (!confirm('Are you sure you want to clear all entered credentials and keys?')) return;
+function clearAll(skipConfirm) {
+  if (skipConfirm !== true && !confirm('Are you sure you want to clear all entered credentials and keys?')) return;
   document.getElementById('passphrase').value = '';
   document.getElementById('cards-container').innerHTML = '';
   renderSidebarCards();
   document.getElementById('canary-code').value = '';
   updatePassphraseUI();
   selectSection('passphrase');
-  showToast('Cleared all fields.');
+  if (skipConfirm !== true) {
+    showToast('Cleared all fields.');
+  }
 }
 
 async function deriveKey(passphrase, salt, usages) {
@@ -2600,7 +2609,7 @@ document.addEventListener('DOMContentLoaded', function() {
     generatedCiphertextB64 = null;
     generatedHtml = null;
     document.getElementById('dns-record-value').innerText = '';
-    clearAll();
+    clearAll(true);
     document.getElementById('view-deploy').style.display = 'none';
     document.getElementById('view-form').style.display = 'block';
     showToast('Memory purged.');

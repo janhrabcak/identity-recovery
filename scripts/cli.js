@@ -121,6 +121,11 @@ async function main() {
   }
 
   const payload = JSON.parse(fs.readFileSync(payloadPath, 'utf8'));
+  payload.metadata = payload.metadata || {};
+  payload.metadata.generatedAt = new Date().toISOString();
+  if (payload.metadata.staleAfterMonths === undefined) {
+    payload.metadata.staleAfterMonths = 6;
+  }
 
   // Step 2: Passphrase
   console.log('\n--- Step 2: Diceware Passphrase ---');
@@ -166,6 +171,14 @@ async function main() {
     html = html.replace(
       /const EMBEDDED_CIPHERTEXT = "[^"]*";/,
       `const EMBEDDED_CIPHERTEXT = "${ciphertextB64}";`
+    );
+    html = html.replace(
+      /<meta name="vault-generated-at" content="[^"]*">/,
+      `<meta name="vault-generated-at" content="${escapeHtmlAttr(payload.metadata.generatedAt)}">`
+    );
+    html = html.replace(
+      /<meta name="vault-stale-after-months" content="[^"]*">/,
+      `<meta name="vault-stale-after-months" content="${escapeHtmlAttr(String(payload.metadata.staleAfterMonths))}">`
     );
     html = html.replace(
       /<meta name="recovery-dns-domain" content="[^"]*">/,

@@ -23,30 +23,38 @@
 
 set -eo pipefail
 
-# Find repository root
+# Find repository root while preserving caller's working directory (for npx / external invocation)
+CALLER_CWD="$(pwd)"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
-# Load environment configuration if present
-if [[ -f "$REPO_ROOT/.env" ]]; then
-  DEPLOY_PROVIDER_ENV=$(grep -E '^\s*DEPLOY_PROVIDER=' "$REPO_ROOT/.env" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
-  RECOVERY_DOMAIN_ENV=$(grep -E '^\s*RECOVERY_DOMAIN=' "$REPO_ROOT/.env" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
+# Load environment configuration if present (prefer caller CWD .env, fallback to repo root .env)
+ENV_FILE=""
+if [[ -f "$CALLER_CWD/.env" ]]; then
+  ENV_FILE="$CALLER_CWD/.env"
+elif [[ -f "$REPO_ROOT/.env" ]]; then
+  ENV_FILE="$REPO_ROOT/.env"
+fi
+
+if [[ -n "$ENV_FILE" ]]; then
+  DEPLOY_PROVIDER_ENV=$(grep -E '^\s*DEPLOY_PROVIDER=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
+  RECOVERY_DOMAIN_ENV=$(grep -E '^\s*RECOVERY_DOMAIN=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
   
   # Cloudflare
-  CLOUDFLARE_API_TOKEN_ENV=$(grep -E '^\s*CLOUDFLARE_API_TOKEN=' "$REPO_ROOT/.env" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
-  CLOUDFLARE_ZONE_ID_ENV=$(grep -E '^\s*CLOUDFLARE_ZONE_ID=' "$REPO_ROOT/.env" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
-  CLOUDFLARE_PAGES_PROJECT_ENV=$(grep -E '^\s*CLOUDFLARE_PAGES_PROJECT=' "$REPO_ROOT/.env" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
-  CLOUDFLARE_ACCOUNT_ID_ENV=$(grep -E '^\s*CLOUDFLARE_ACCOUNT_ID=' "$REPO_ROOT/.env" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
+  CLOUDFLARE_API_TOKEN_ENV=$(grep -E '^\s*CLOUDFLARE_API_TOKEN=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
+  CLOUDFLARE_ZONE_ID_ENV=$(grep -E '^\s*CLOUDFLARE_ZONE_ID=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
+  CLOUDFLARE_PAGES_PROJECT_ENV=$(grep -E '^\s*CLOUDFLARE_PAGES_PROJECT=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
+  CLOUDFLARE_ACCOUNT_ID_ENV=$(grep -E '^\s*CLOUDFLARE_ACCOUNT_ID=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
 
   # Netlify
-  NETLIFY_SITE_ID_ENV=$(grep -E '^\s*NETLIFY_SITE_ID=' "$REPO_ROOT/.env" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
-  NETLIFY_AUTH_TOKEN_ENV=$(grep -E '^\s*NETLIFY_AUTH_TOKEN=' "$REPO_ROOT/.env" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
+  NETLIFY_SITE_ID_ENV=$(grep -E '^\s*NETLIFY_SITE_ID=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
+  NETLIFY_AUTH_TOKEN_ENV=$(grep -E '^\s*NETLIFY_AUTH_TOKEN=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
 
   # Vercel
-  VERCEL_TOKEN_ENV=$(grep -E '^\s*VERCEL_TOKEN=' "$REPO_ROOT/.env" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
-  VERCEL_ORG_ID_ENV=$(grep -E '^\s*VERCEL_ORG_ID=' "$REPO_ROOT/.env" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
-  VERCEL_PROJECT_ID_ENV=$(grep -E '^\s*VERCEL_PROJECT_ID=' "$REPO_ROOT/.env" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
+  VERCEL_TOKEN_ENV=$(grep -E '^\s*VERCEL_TOKEN=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
+  VERCEL_ORG_ID_ENV=$(grep -E '^\s*VERCEL_ORG_ID=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
+  VERCEL_PROJECT_ID_ENV=$(grep -E '^\s*VERCEL_PROJECT_ID=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
 fi
 
 # Detect from index.html meta tag if not in environment
@@ -70,6 +78,7 @@ VERCEL_PROJECT_ID="${VERCEL_PROJECT_ID:-$VERCEL_PROJECT_ID_ENV}"
 
 # CLI options parsing
 FORCE_GIT_DEPLOY=false
+FORCE_DIRECT_UPLOAD=false
 PAYLOAD_FILE=""
 
 while [[ $# -gt 0 ]]; do
@@ -77,6 +86,21 @@ while [[ $# -gt 0 ]]; do
     --provider)
       DEPLOY_PROVIDER="$2"
       shift 2
+      ;;
+    --cloudflare|--cloudflare-pages)
+      DEPLOY_PROVIDER="cloudflare"
+      FORCE_DIRECT_UPLOAD=true
+      shift
+      ;;
+    --netlify)
+      DEPLOY_PROVIDER="netlify"
+      FORCE_DIRECT_UPLOAD=true
+      shift
+      ;;
+    --vercel)
+      DEPLOY_PROVIDER="vercel"
+      FORCE_DIRECT_UPLOAD=true
+      shift
       ;;
     --project)
       CLOUDFLARE_PAGES_PROJECT="$2"
@@ -97,6 +121,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --direct-upload)
       FORCE_GIT_DEPLOY=false
+      FORCE_DIRECT_UPLOAD=true
       shift
       ;;
     -h|--help)
@@ -104,6 +129,9 @@ while [[ $# -gt 0 ]]; do
       echo ""
       echo "Options:"
       echo "  --provider <name>   Target provider: 'cloudflare' (default), 'netlify', or 'vercel'"
+      echo "  --cloudflare-pages  Deploy via Cloudflare Pages Direct Upload"
+      echo "  --netlify           Deploy via Netlify Direct Upload"
+      echo "  --vercel            Deploy via Vercel Direct Upload"
       echo "  --project <name>    Cloudflare Pages project name (for Direct Upload)"
       echo "  --site <id>         Netlify Site ID (for Direct Upload)"
       echo "  --token <token>     API token (for Vercel or Netlify)"
@@ -126,6 +154,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 PAYLOAD_FILE="${PAYLOAD_FILE:-payload.json}"
+if [[ ! -f "$PAYLOAD_FILE" && -f "$CALLER_CWD/$PAYLOAD_FILE" ]]; then
+  PAYLOAD_FILE="$CALLER_CWD/$PAYLOAD_FILE"
+fi
 
 # Normalize provider name
 DEPLOY_PROVIDER=$(echo "$DEPLOY_PROVIDER" | tr '[:upper:]' '[:lower:]')
@@ -133,14 +164,23 @@ DEPLOY_PROVIDER=$(echo "$DEPLOY_PROVIDER" | tr '[:upper:]' '[:lower:]')
 # Determine deployment strategy
 if [[ "$FORCE_GIT_DEPLOY" == "true" ]]; then
   DEPLOY_MODE="GIT_PUSH"
+elif [[ "$FORCE_DIRECT_UPLOAD" == "true" ]]; then
+  DEPLOY_MODE="DIRECT_UPLOAD"
 elif [[ "$DEPLOY_PROVIDER" == "cloudflare" && -n "$CLOUDFLARE_PAGES_PROJECT" ]]; then
   DEPLOY_MODE="DIRECT_UPLOAD"
 elif [[ "$DEPLOY_PROVIDER" == "netlify" ]]; then
   DEPLOY_MODE="DIRECT_UPLOAD"
 elif [[ "$DEPLOY_PROVIDER" == "vercel" ]]; then
   DEPLOY_MODE="DIRECT_UPLOAD"
+elif ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  # When invoked via npx outside a git repository, default to Direct Upload
+  DEPLOY_MODE="DIRECT_UPLOAD"
 else
   DEPLOY_MODE="GIT_PUSH"
+fi
+
+if [[ "$DEPLOY_MODE" == "DIRECT_UPLOAD" && "$DEPLOY_PROVIDER" == "cloudflare" && -z "$CLOUDFLARE_PAGES_PROJECT" ]]; then
+  CLOUDFLARE_PAGES_PROJECT="identity-recovery"
 fi
 
 # Colors
@@ -178,13 +218,12 @@ fi
 # ------------------------------------------------------------------------------
 echo -e "${C_BOLD}[1/7] Running pre-flight checks...${C_RESET}"
 
-# Ensure we are inside git repo
-if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  echo -e "${C_RED}✗ Error: Not inside a git repository.${C_RESET}"
-  exit 1
-fi
-
 if [[ "$DEPLOY_MODE" == "GIT_PUSH" ]]; then
+  # Ensure we are inside git repo for Git push mode
+  if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo -e "${C_RED}✗ Error: Not inside a git repository.${C_RESET}"
+    exit 1
+  fi
   # Ensure git remote exists for Git push mode
   if ! git remote get-url origin >/dev/null 2>&1; then
     echo -e "${C_RED}✗ Error: No git remote 'origin' configured.${C_RESET}"
@@ -196,6 +235,9 @@ if [[ ! -f "$PAYLOAD_FILE" ]]; then
   echo -e "${C_YELLOW}Default payload file '$PAYLOAD_FILE' not found.${C_RESET}"
   read -rp "Enter path to recovery JSON payload file: " CUSTOM_PAYLOAD
   PAYLOAD_FILE="$CUSTOM_PAYLOAD"
+  if [[ ! -f "$PAYLOAD_FILE" && -f "$CALLER_CWD/$PAYLOAD_FILE" ]]; then
+    PAYLOAD_FILE="$CALLER_CWD/$PAYLOAD_FILE"
+  fi
   if [[ ! -f "$PAYLOAD_FILE" ]]; then
     echo -e "${C_RED}✗ Error: File not found: '$PAYLOAD_FILE'${C_RESET}"
     exit 1

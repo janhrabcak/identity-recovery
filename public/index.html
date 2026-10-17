@@ -2275,6 +2275,12 @@ var qrcodegen;
         .replace(/'/g, "&#039;");
     }
 
+    function sanitizeCardId(rawId, fallback) {
+      if (!rawId) return fallback;
+      const clean = String(rawId).replace(/[^a-zA-Z0-9_-]/g, "");
+      return clean || fallback;
+    }
+
     /**
      * Render the decrypted vault contents into the DOM safely.
      */
@@ -2432,7 +2438,7 @@ var qrcodegen;
      * Render a Password Manager credential card
      */
     function renderPasswordManagerCard(item, cardIndex) {
-      const cardId = item.id || `pm-${cardIndex}`;
+      const cardId = sanitizeCardId(item.id, `pm-${cardIndex}`);
       const card = document.createElement("section");
       card.className = "card";
       card.id = `card-${cardId}`;
@@ -2531,7 +2537,7 @@ var qrcodegen;
      * Render Backup Codes Card with interactive strikethrough tracker
      */
     function renderBackupCodesCard(item, cardIndex) {
-      const cardId = item.id || `codes-${cardIndex}`;
+      const cardId = sanitizeCardId(item.id, `codes-${cardIndex}`);
       const card = document.createElement("section");
       card.className = "card";
       card.id = `card-${cardId}`;
@@ -2563,8 +2569,10 @@ var qrcodegen;
       const trackerHeader = document.createElement("div");
       trackerHeader.className = "tracker-header";
 
-      const safeCardId = escapeHtml(cardId);
-      counterDiv.innerHTML = `Remaining Unused: <span id="rem-count-${safeCardId}" class="tracker-counter-num">${remCount}</span> / <span id="tot-count-${safeCardId}">${codes.length}</span>`;
+      const counterDiv = document.createElement("div");
+      counterDiv.className = "tracker-counter";
+      const remCount = codes.length - usedSet.size;
+      counterDiv.innerHTML = `Remaining Unused: <span id="rem-count-${cardId}" class="tracker-counter-num">${remCount}</span> / <span id="tot-count-${cardId}">${codes.length}</span>`;
 
       const trackerActions = document.createElement("div");
       trackerActions.className = "tracker-actions";
@@ -2738,7 +2746,7 @@ var qrcodegen;
      * Render Seed Phrase Card
      */
     function renderSeedPhraseCard(item, cardIndex) {
-      const cardId = item.id || `seed-${cardIndex}`;
+      const cardId = sanitizeCardId(item.id, `seed-${cardIndex}`);
       const card = document.createElement("section");
       card.className = "card";
       card.id = `card-${cardId}`;
@@ -2815,7 +2823,7 @@ var qrcodegen;
      * Render Custom Key-Value Card
      */
     function renderKeyValueCard(item, cardIndex) {
-      const cardId = item.id || `kv-${cardIndex}`;
+      const cardId = sanitizeCardId(item.id, `kv-${cardIndex}`);
       const card = document.createElement("section");
       card.className = "card";
       card.id = `card-${cardId}`;
@@ -2888,7 +2896,7 @@ var qrcodegen;
      * Render Live TOTP Card
      */
     function renderTotpCard(item, cardIndex) {
-      const cardId = item.id || `totp-${cardIndex}`;
+      const cardId = sanitizeCardId(item.id, `totp-${cardIndex}`);
       const card = document.createElement("section");
       card.className = "card";
       card.id = `card-${cardId}`;
@@ -2977,7 +2985,7 @@ var qrcodegen;
      * Render Emergency Notes Card
      */
     function renderNotesCard(item, cardIndex) {
-      const cardId = item.id || `notes-${cardIndex}`;
+      const cardId = sanitizeCardId(item.id, `notes-${cardIndex}`);
       const card = document.createElement("section");
       card.className = "card";
       card.id = `card-${cardId}`;

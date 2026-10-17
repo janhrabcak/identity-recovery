@@ -42,6 +42,7 @@ For users working within a cloned repository, air-gapped offline environments, o
 
 ### Options & Flags
 - `--provider <name>`: Target hosting provider: `cloudflare` (default), `netlify`, or `vercel`.
+- `--cloudflare-pages`, `--netlify`, `--vercel`: Shorthand flags for Direct Upload mode to the respective edge provider.
 - `--project <name>`: Cloudflare Pages project name (for direct upload).
 - `--site <id>`: Netlify Site ID (for direct upload).
 - `--token <token>`: Auth token for Vercel or Netlify direct upload.
@@ -50,13 +51,13 @@ For users working within a cloned repository, air-gapped offline environments, o
 - `-h, --help`: Display help documentation.
 
 ### Deployment Modes
-1. **Direct Edge Upload Mode (Default when provider credentials are set):**
+1. **Direct Edge Upload Mode (Default when provider credentials are set or invoked via `npx` outside Git):**
    Encrypts the payload inside an ephemeral staging directory, verifies tests, and uploads directly to edge CDN via CLI (Wrangler, Netlify CLI, or Vercel CLI). `public/index.html` in Git is never modified or committed, keeping public repositories 100% clean of personal data.
 2. **Git Push Mode (Fallback for private repositories):**
    Encrypts into `public/index.html`, runs test verification, strictly stages only `public/index.html`, commits, and pushes to `origin main`.
 
 ### What `deploy.sh` Does Automatically:
-1. **Pre-flight Checks:** Verifies Git repository status, remote connectivity, and payload schema completeness.
+1. **Pre-flight Checks:** Resolves relative payload and `.env` paths from the caller's working directory, and verifies Git repository status (in Git Push mode) and payload schema completeness.
 2. **Passphrase Ingestion:** Prompts with masked input, calculates Diceware entropy (minimum 6 words for ~77.5 bits), and requires confirmation to avoid typos.
 3. **Offline WebCrypto Encryption:** Derives PBKDF2-600k keys and injects ciphertext directly into HTML.
 4. **Automated Verification:** Runs all 20 automated tests in `tests/test-suite.js` to guarantee cryptographic, edge security, and runtime integrity.
@@ -101,11 +102,11 @@ node scripts/encrypt.js --sample fresh
 node scripts/encrypt.js -i payload.json --embed-html public/index.html
 
 # 3. Encrypt to standalone base64 file
-ENCRYPT_PASSPHRASE="my eight secret diceware words phrase here" \
+ENCRYPT_PASSPHRASE="my six secret diceware words phrase" \
   node scripts/encrypt.js -i payload.json -o ciphertext.b64
 
 # 4. Verify decryption of a ciphertext string offline
-node scripts/encrypt.js --decrypt "$(cat ciphertext.b64)" -p "my eight secret diceware words phrase here"
+node scripts/encrypt.js --decrypt "$(cat ciphertext.b64)" -p "my six secret diceware words phrase"
 ```
 
 ---

@@ -1,7 +1,8 @@
 import { encryptPayload, decryptPayload, createSamplePayload, normalizePassphrase, evaluatePassphraseEntropy } from '../scripts/encrypt.js';
-import { subtle } from 'node:crypto';
+import { subtle, webcrypto } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -586,7 +587,141 @@ async function runTests() {
     throw new Error("Test 19 Failed: tools/builder.html missing modular card builder controls!");
   }
 
-  console.log("✓ Test 19 Passed: Modular Credential Card Architecture & Normalization Parity verified.");
+  // Execute public/index.html renderVault() in a sandboxed VM to catch any runtime ReferenceError/TypeError across all 6 card types
+  const scriptMatches = [...publicIndexHtml.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
+  const mainScript = scriptMatches.map(m => m[1]).join('\n');
+  const domElements = new Map();
+  function createMockEl(tag = 'div') {
+    const el = {
+      tagName: tag.toUpperCase(),
+      id: '',
+      className: '',
+      textContent: '',
+      value: '',
+      style: {},
+      dataset: {},
+      children: [],
+      classList: {
+        add() {},
+        remove() {},
+        toggle() {},
+        contains() { return false; }
+      },
+      appendChild(child) {
+        this.children.push(child);
+        if (child && child.id) domElements.set(child.id, child);
+        return child;
+      },
+      prepend(child) {
+        this.children.unshift(child);
+        return child;
+      },
+      removeChild() {},
+      remove() {},
+      addEventListener() {},
+      querySelector() { return createMockEl(); },
+      querySelectorAll() { return []; },
+      getAttribute() { return ''; },
+      setAttribute() {},
+      getContext() { return { clearRect() {}, fillRect() {} }; },
+      getBoundingClientRect() { return {}; },
+      scrollIntoView() {}
+    };
+    let _innerHTML = '';
+    Object.defineProperty(el, 'innerHTML', {
+      get() { return _innerHTML; },
+      set(val) {
+        _innerHTML = String(val);
+        if (_innerHTML === '') this.children = [];
+        const idMatches = [..._innerHTML.matchAll(/id=["']([^"']+)["']/g)];
+        for (const m of idMatches) {
+          if (!domElements.has(m[1])) domElements.set(m[1], createMockEl('span'));
+        }
+      }
+    });
+    return el;
+  }
+
+  const sandboxDocument = {
+    createElement(tag) { return createMockEl(tag); },
+    getElementById(id) {
+      if (!domElements.has(id)) domElements.set(id, createMockEl('div'));
+      return domElements.get(id);
+    },
+    querySelector() { return createMockEl('meta'); },
+    querySelectorAll() { return []; },
+    addEventListener() {},
+    body: createMockEl('body')
+  };
+
+  const sandboxSession = new Map();
+  const sandboxContext = vm.createContext({
+    window: {
+      crypto: webcrypto,
+      location: { search: '', href: 'http://localhost/' },
+      scrollTo() {},
+      addEventListener() {},
+      URL: { createObjectURL() { return ''; }, revokeObjectURL() {} }
+    },
+    document: sandboxDocument,
+    sessionStorage: {
+      getItem(k) { return sandboxSession.get(k) || null; },
+      setItem(k, v) { sandboxSession.set(k, String(v)); },
+      removeItem(k) { sandboxSession.delete(k); },
+      key(i) { return Array.from(sandboxSession.keys())[i] || null; },
+      get length() { return sandboxSession.size; }
+    },
+    navigator: { clipboard: { writeText: async () => {} } },
+    URLSearchParams,
+    URL,
+    TextEncoder,
+    TextDecoder,
+    Uint8Array,
+    Uint32Array,
+    ArrayBuffer,
+    DataView,
+    Set,
+    Map,
+    Date,
+    Math,
+    JSON,
+    String,
+    Number,
+    Boolean,
+    Array,
+    Object,
+    RegExp,
+    Error,
+    Promise,
+    atob: (b64) => Buffer.from(b64, 'base64').toString('binary'),
+    btoa: (bin) => Buffer.from(bin, 'binary').toString('base64'),
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    confirm: () => true,
+    alert: () => {},
+    console
+  });
+  sandboxContext.window.window = sandboxContext.window;
+  sandboxContext.window.document = sandboxDocument;
+
+  vm.runInContext(mainScript, sandboxContext);
+  sandboxContext.renderVault(decryptedModular);
+  const renderedCards = sandboxDocument.getElementById('vault-cards-container').children;
+  if (renderedCards.length !== 6) {
+    throw new Error(`Test 19 Failed: Expected 6 rendered cards in DOM, got ${renderedCards.length}`);
+  }
+  // Test interactive backup code toggle and counter update
+  sandboxContext.toggleCodeUsedForCard('card-gh-codes', 0, ['a1b2c3d4e5', 'f6g7h8i9j0', 'k1l2m3n4o5']);
+  if (String(sandboxDocument.getElementById('rem-count-card-gh-codes').textContent) !== '2') {
+    throw new Error(`Test 19 Failed: Expected backup code remaining counter to update to 2, got ${sandboxDocument.getElementById('rem-count-card-gh-codes').textContent}`);
+  }
+  // Test legacy payload rendering and lockVault
+  sandboxContext.renderVault(legacySample);
+  sandboxContext.lockVault();
+
+  console.log("✓ Test 19 Passed: Modular Credential Card Architecture, DOM Rendering & Normalization Parity verified.");
 
   // Test 20: Decoupled Domain Architecture & Core Protocol Integrity Verification
   console.log("\n[Test 20] Decoupled Domain Architecture & Core Protocol Integrity Verification");
