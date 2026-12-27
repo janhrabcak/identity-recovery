@@ -322,8 +322,8 @@
     .sidebar-card-actions {
       display: flex;
       align-items: center;
-      gap: 3px;
-      opacity: 0.6;
+      gap: 4px;
+      opacity: 0.85;
       transition: opacity 0.15s;
     }
 
@@ -336,9 +336,13 @@
       border: none;
       color: var(--text-secondary);
       cursor: pointer;
-      padding: 2px 4px;
-      border-radius: 3px;
-      font-size: 0.75rem;
+      min-width: 28px;
+      min-height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 5px;
+      font-size: 0.82rem;
     }
 
     .btn-card-action:hover {
@@ -840,6 +844,141 @@
       from { opacity: 0; transform: translateY(10px); }
       to { opacity: 1; transform: translateY(0); }
     }
+
+    /* Guided UX helpers */
+    .home-back-link {
+      display: none;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-decoration: none;
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .home-back-link:hover {
+      color: var(--text-primary);
+      border-color: var(--border-accent);
+    }
+
+    .studio-banner {
+      max-width: 1040px;
+      margin: 0 auto 16px auto;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.86rem;
+    }
+
+    .studio-banner-info {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #e0f2fe;
+    }
+
+    .studio-banner-error {
+      background: var(--status-red-bg);
+      border: 1px solid var(--status-red-border);
+      color: #fecaca;
+    }
+
+    .passphrase-word-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+      padding: 12px;
+      background: #080d18;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    .word-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 10px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #f8fafc;
+    }
+
+    .word-pill-num {
+      font-size: 0.72rem;
+      color: var(--accent-primary);
+      font-weight: 700;
+    }
+
+    .readiness-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      font-size: 0.76rem;
+    }
+
+    .readiness-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .readiness-item.ok {
+      color: var(--status-green-text);
+    }
+
+    .readiness-item:hover {
+      text-decoration: underline;
+    }
+
+    .optional-details summary {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .optional-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    @media (max-width: 780px) {
+      .studio-header {
+        height: auto;
+        padding: 10px 14px;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .security-status-badge { display: none; }
+      .header-actions {
+        flex-wrap: wrap;
+        width: 100%;
+      }
+      .studio-canvas {
+        padding: 16px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -847,6 +986,7 @@
 <!-- Studio Header Bar -->
 <header class="studio-header">
   <div class="brand-wrap">
+    <a href="../" class="home-back-link" id="home-back-link">← Home</a>
     <div class="brand-title">
       <span>🛡️ Cold-Start Recovery</span>
       <span class="brand-tag">Studio</span>
@@ -872,20 +1012,20 @@
     <!-- LEFT SIDEBAR: Navigation & Card Deck -->
     <aside class="studio-sidebar">
       <!-- Section 1: Recovery Key -->
-      <div class="sidebar-heading">Master Recovery Key</div>
+      <div class="sidebar-heading">1. Master Recovery Key</div>
       <div class="sidebar-nav-item active" id="nav-item-passphrase" onclick="selectSection('passphrase')">
         <div class="sidebar-nav-icon">🔑</div>
         <div class="sidebar-nav-content">
           <div class="sidebar-nav-title">Diceware Passphrase</div>
-          <div class="sidebar-nav-sub" id="sidebar-passphrase-status">Entropy: Incomplete</div>
+          <div class="sidebar-nav-sub" id="sidebar-passphrase-status">Step 1: Generate or type 6 words</div>
         </div>
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-generate-diceware" title="Generate 6-Word Diceware Passphrase" style="padding: 3px 7px; font-size: 0.72rem;">🎲 Gen</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-generate-diceware" title="Generate 6-Word Diceware Passphrase" style="padding: 4px 8px; font-size: 0.74rem;">🎲 Gen</button>
       </div>
 
       <!-- Section 2: Credential Deck -->
       <div style="margin-top: 10px;">
         <div class="sidebar-section-header">
-          <div class="sidebar-heading">Credentials <span class="badge badge-gray" id="sidebar-cards-count">0</span></div>
+          <div class="sidebar-heading">2. Credentials <span class="badge badge-gray" id="sidebar-cards-count">0</span></div>
         </div>
 
         <!-- Quick Add Tool Palette -->
@@ -904,7 +1044,7 @@
 
       <!-- Section 3: Vault & DNS Settings -->
       <div style="margin-top: 10px;">
-        <div class="sidebar-heading">Vault & Dead-Drop DNS</div>
+        <div class="sidebar-heading">3. Optional Settings</div>
         <div class="sidebar-nav-item" id="nav-item-settings" onclick="selectSection('settings')">
           <div class="sidebar-nav-icon">⚙️</div>
           <div class="sidebar-nav-content">
@@ -914,8 +1054,13 @@
         </div>
       </div>
 
-      <!-- Sticky Sidebar Footer: Build Action -->
+      <!-- Sticky Sidebar Footer: Live Readiness + Build Action -->
       <div class="sidebar-footer">
+        <div class="readiness-list" id="build-readiness">
+          <div class="readiness-item" id="ready-passphrase" onclick="selectSection('passphrase')">○ 6-word passphrase</div>
+          <div class="readiness-item" id="ready-cards" onclick="focusFirstCardOrAdd()">○ Credential cards added</div>
+          <div class="readiness-item ok" id="ready-domain" onclick="selectSection('settings')">✓ Valid DNS domain</div>
+        </div>
         <button type="button" class="btn btn-primary btn-large" id="btn-build-vault">
           🔒 Encrypt & Build Terminal
         </button>
@@ -929,24 +1074,47 @@
     </aside>
 
     <!-- RIGHT CANVAS: Focused Active Panel -->
-    <main class="studio-canvas">
+    <main class="studio-canvas" id="studio-canvas">
+
+      <!-- Inline Validation Error Banner -->
+      <div class="studio-banner studio-banner-error" id="studio-error-banner" role="alert" style="display: none;">
+        <span id="studio-error-text"></span>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="clearStudioError()" style="color: #fecaca;">✕</button>
+      </div>
+
+      <!-- Sample Data Notice Banner -->
+      <div class="studio-banner studio-banner-info" id="sample-data-banner" style="display: none;">
+        <span>📋 <strong>Example cards loaded</strong> — edit them with your own credentials, or start with a blank vault.</span>
+        <div style="display: flex; gap: 6px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-start-fresh">Start Fresh</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="dismissSampleBanner()">Dismiss</button>
+        </div>
+      </div>
       
       <!-- CANVAS PANEL 1: PASSPHRASE -->
       <div class="canvas-panel" id="panel-passphrase">
         <div class="panel-header">
           <div>
-            <h2 class="panel-title">🔑 Disaster Recovery Passphrase</h2>
-            <p class="panel-subtitle">A memorized 6-word Diceware passphrase (~77.5 bits entropy) that decrypts your offline vault on any borrowed browser.</p>
+            <h2 class="panel-title">🔑 Step 1: Set Your 6-Word Recovery Passphrase</h2>
+            <p class="panel-subtitle">Generate 6 random words below and memorize them (or write them on paper). This phrase is the only key that unlocks your vault.</p>
           </div>
         </div>
 
         <div class="card">
           <div class="form-group">
-            <label for="passphrase">Emergency Passphrase</label>
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+              <label for="passphrase" style="margin-bottom: 0;">Emergency Passphrase</label>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-generate-diceware-main">🎲 Generate 6 Random Words</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-passphrase">📋 Copy</button>
+              </div>
+            </div>
             <div class="input-with-button">
-              <input type="password" id="passphrase" class="mono" placeholder="word1 word2 word3 word4 word5 word6" autocomplete="off" autocorrect="off" spellcheck="false">
+              <input type="password" id="passphrase" class="mono" placeholder="Click 'Generate 6 Random Words' above or type 6 words separated by spaces" autocomplete="off" autocorrect="off" spellcheck="false">
               <button type="button" class="btn btn-secondary" id="btn-toggle-passphrase" title="Show/Hide Passphrase">👁️</button>
             </div>
+
+            <div id="passphrase-word-pills" class="passphrase-word-grid" style="display: none;"></div>
 
             <div class="validation-row" id="passphrase-validation">
               <span class="badge badge-gray" id="badge-words">0 / 6 words</span>
@@ -959,19 +1127,19 @@
 
         <div class="card" style="background: rgba(16, 185, 129, 0.05); border-color: rgba(16, 185, 129, 0.2);">
           <div style="display: flex; gap: 12px; align-items: flex-start;">
-            <div style="font-size: 1.4rem;">🛡️</div>
+            <div style="font-size: 1.4rem;">💡</div>
             <div>
-              <div style="font-weight: 700; font-size: 0.95rem; color: var(--accent-primary); margin-bottom: 4px;">Zero-Hardware Cold-Start Recovery Guarantee</div>
+              <div style="font-weight: 700; font-size: 0.95rem; color: var(--accent-primary); margin-bottom: 4px;">Why 6 Random Words?</div>
               <p style="font-size: 0.86rem; color: var(--text-secondary); line-height: 1.6;">
-                Because all physical hardware (phones, security keys, laptops) is assumed lost or stolen in a cold-start disaster, your passphrase is the sole cryptographic root of trust. 600,000 PBKDF2 iterations render offline brute-force attacks computationally infeasible.
+                6 words chosen from the 7,776-word EFF list are easy for a human to memorize with a quick mental story, yet provide ~77.5 bits of entropy protected by 600,000 PBKDF2 rounds. Nothing is ever sent to a server—everything runs locally in your browser's memory.
               </p>
             </div>
           </div>
         </div>
 
         <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
-          <button type="button" class="btn btn-secondary" onclick="focusFirstCardOrAdd()">
-            <span>Configure Credential Cards →</span>
+          <button type="button" class="btn btn-primary" onclick="focusFirstCardOrAdd()">
+            <span>Next: Edit Credential Cards →</span>
           </button>
         </div>
       </div>
@@ -1083,28 +1251,34 @@
 
 <!-- DEPLOYMENT & VERIFICATION VIEW (Shown after successful build) -->
 <div id="view-deploy">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
+    <button type="button" class="btn btn-secondary btn-sm" id="btn-back-to-edit-top">← Back to Edit</button>
+    <span class="badge badge-green">✓ Verified Round-Trip Decryption</span>
+  </div>
+
+  <!-- Step 1: Download Your Vault -->
   <div class="card" style="border-color: var(--status-green-border); background: rgba(6, 78, 59, 0.15); margin-bottom: 20px;">
     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
       <div>
-        <h2 style="color: var(--status-green-text); font-size: 1.35rem; display: flex; align-items: center; gap: 8px;">
-          ✓ Recovery Vault Encrypted Successfully!
+        <h2 style="color: var(--status-green-text); font-size: 1.3rem; display: flex; align-items: center; gap: 8px;">
+          ✓ Step 1: Download Your Encrypted Vault
         </h2>
         <p style="color: var(--text-secondary); font-size: 0.88rem; margin-top: 4px;">
-          PBKDF2-SHA-256 (600,000 rounds) • AES-GCM-256 • Verified round-trip decryption
+          Encrypted with AES-GCM-256 + PBKDF2 (600,000 rounds). Open the downloaded file locally to test unlocking with your 6 words!
         </p>
       </div>
-      <button type="button" class="btn btn-success" id="btn-download-html" style="font-size: 0.95rem; padding: 12px 20px;">
+      <button type="button" class="btn btn-success" id="btn-download-html" style="font-size: 0.95rem; padding: 12px 22px;">
         ⬇️ Download index.html
       </button>
     </div>
   </div>
 
-  <!-- Step 1: Deploy to Edge Hosting -->
+  <!-- Step 2: Host Free in 60 Seconds -->
   <div class="card">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle);">
       <div>
-        <div style="font-size: 1.05rem; font-weight: 700;">🌐 Step 1: Deploy to Edge Hosting (Cloudflare / Netlify / Vercel)</div>
-        <div style="font-size: 0.82rem; color: var(--text-secondary);">Host your hardened single-file recovery terminal at <code>https://sos.yourdomain.com</code></div>
+        <div style="font-size: 1.05rem; font-weight: 700;">🌐 Step 2: Host It Free in 60 Seconds (Cloudflare / Netlify / Vercel)</div>
+        <div style="font-size: 0.82rem; color: var(--text-secondary);">Upload your single <code>index.html</code> file so you can open it from any browser worldwide.</div>
       </div>
     </div>
 
@@ -1177,46 +1351,58 @@ git push origin main</div>
     </div>
   </div>
 
-  <!-- Step 2: Update DNS TXT Dead-Drop -->
+  <!-- Step 3: Optional DNS TXT Dead-Drop -->
   <div class="card">
-    <div style="margin-bottom: 12px;">
-      <div style="font-size: 1.05rem; font-weight: 700;">📡 Step 2: Update DNS TXT Dead-Drop (Cloudflare, Route53, or Any DNS)</div>
-      <div style="font-size: 0.82rem; color: var(--text-secondary);">Secondary emergency fallback queryable via DoH if your web URL is unreachable.</div>
-    </div>
+    <details class="optional-details">
+      <summary>
+        <div>
+          <div style="font-size: 1.02rem; font-weight: 700;">📡 Step 3 (Optional): Add DNS TXT Backup</div>
+          <div style="font-size: 0.82rem; color: var(--text-secondary);">Advanced fallback queryable via Cloudflare/Google DoH if your web host is ever unreachable.</div>
+        </div>
+        <span class="badge badge-cyan">Expand DNS Record ▾</span>
+      </summary>
 
-    <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 12px;">
-      In your DNS provider, add or update the following TXT record in your domain zone:
-    </p>
+      <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-subtle);">
+        <p style="font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 12px;">
+          Add or update this TXT record in your DNS provider (Cloudflare, Route53, Namecheap, etc.):
+        </p>
 
-    <table class="dns-table">
-      <tr>
-        <th style="width: 120px;">Field</th>
-        <th>Value</th>
-        <th style="width: 90px;">Action</th>
-      </tr>
-      <tr>
-        <td><strong>Type</strong></td>
-        <td><code>TXT</code></td>
-        <td>-</td>
-      </tr>
-      <tr>
-        <td><strong>Name / Host</strong></td>
-        <td><code id="dns-record-name">recovery.yourdomain.com</code></td>
-        <td><button type="button" class="btn btn-secondary btn-sm" id="btn-copy-dns-name">📋 Copy</button></td>
-      </tr>
-      <tr>
-        <td><strong>TTL</strong></td>
-        <td><code>120</code> (2 minutes, or Auto)</td>
-        <td>-</td>
-      </tr>
-      <tr>
-        <td><strong>Content / Value</strong></td>
-        <td>
-          <div id="dns-record-value" class="mono" style="max-height: 80px; overflow-y: auto; font-size: 0.78rem; word-break: break-all; color: var(--status-green-text);"></div>
-        </td>
-        <td><button type="button" class="btn btn-secondary btn-sm" id="btn-copy-ciphertext">📋 Copy</button></td>
-      </tr>
-    </table>
+        <table class="dns-table">
+          <tr>
+            <th style="width: 120px;">Field</th>
+            <th>Value</th>
+            <th style="width: 130px;">Action</th>
+          </tr>
+          <tr>
+            <td><strong>Type</strong></td>
+            <td><code>TXT</code></td>
+            <td>-</td>
+          </tr>
+          <tr>
+            <td><strong>Name / Host</strong></td>
+            <td><code id="dns-record-name">recovery.yourdomain.com</code></td>
+            <td><button type="button" class="btn btn-secondary btn-sm" id="btn-copy-dns-name">📋 Copy</button></td>
+          </tr>
+          <tr>
+            <td><strong>TTL</strong></td>
+            <td><code>120</code> (2 minutes, or Auto)</td>
+            <td>-</td>
+          </tr>
+          <tr>
+            <td><strong>Content / Value</strong></td>
+            <td>
+              <div id="dns-record-value" class="mono" style="max-height: 80px; overflow-y: auto; font-size: 0.78rem; word-break: break-all; color: var(--status-green-text);"></div>
+            </td>
+            <td>
+              <div style="display: flex; flex-direction: column; gap: 6px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-ciphertext">📋 Copy Raw</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-ciphertext-chunks" title="RFC 1035 quoted 255-byte chunks for Cloudflare/BIND DNS">📋 255B Chunks</button>
+              </div>
+            </td>
+          </tr>
+        </table>
+      </div>
+    </details>
   </div>
 
   <!-- Bottom Action Buttons -->
@@ -1244,7 +1430,55 @@ const IV_BYTES = 12;
 let generatedCiphertextB64 = null;
 let generatedHtml = null;
 let copiedDuringSession = false;
+let hasUnsavedEdits = false;
+let previewTotpInterval = null;
 const PUBLIC_SAMPLE_PASSPHRASE = 'correct horse battery staple zebra guitar';
+
+function showStudioError(msg) {
+  const banner = document.getElementById('studio-error-banner');
+  const text = document.getElementById('studio-error-text');
+  if (banner && text) {
+    text.textContent = msg;
+    banner.style.display = 'flex';
+    banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+function clearStudioError() {
+  const banner = document.getElementById('studio-error-banner');
+  if (banner) banner.style.display = 'none';
+}
+
+function dismissSampleBanner() {
+  const banner = document.getElementById('sample-data-banner');
+  if (banner) banner.style.display = 'none';
+}
+
+function updateReadinessChecklist() {
+  const passEl = document.getElementById('passphrase');
+  const evalRes = evaluatePassphraseEntropy(passEl ? passEl.value : '');
+  const passOk = evalRes.valid && (!evalRes.normalized || evalRes.normalized.toLowerCase() !== PUBLIC_SAMPLE_PASSPHRASE);
+  const cardsCount = document.querySelectorAll('#cards-container .card-item').length;
+  const domainVal = (document.getElementById('recovery-domain')?.value || '').trim() || 'recovery.yourdomain.com';
+  const domainOk = isValidDomain(domainVal);
+
+  const rPass = document.getElementById('ready-passphrase');
+  const rCards = document.getElementById('ready-cards');
+  const rDomain = document.getElementById('ready-domain');
+
+  if (rPass) {
+    rPass.className = 'readiness-item' + (passOk ? ' ok' : '');
+    rPass.textContent = (passOk ? '✓ ' : '○ ') + (passOk ? evalRes.wordCount + '-word passphrase ready' : 'Set 6-word passphrase');
+  }
+  if (rCards) {
+    rCards.className = 'readiness-item' + (cardsCount > 0 ? ' ok' : '');
+    rCards.textContent = (cardsCount > 0 ? '✓ ' : '○ ') + (cardsCount > 0 ? cardsCount + ' credential card' + (cardsCount === 1 ? '' : 's') : 'Add at least 1 card');
+  }
+  if (rDomain) {
+    rDomain.className = 'readiness-item' + (domainOk ? ' ok' : '');
+    rDomain.textContent = (domainOk ? '✓ ' : '○ ') + (domainOk ? 'Valid DNS domain' : 'Fix invalid DNS domain');
+  }
+}
 
 // Studio Workspace active state
 let activeSection = 'passphrase';
@@ -1357,8 +1591,24 @@ function updatePassphraseUI() {
   } else {
     bStatus.innerText = 'Incomplete';
     bStatus.className = 'badge badge-red';
-    if (sbStatus) sbStatus.innerText = 'Entropy: Incomplete';
+    if (sbStatus) sbStatus.innerText = 'Step 1: Generate or type 6 words';
   }
+
+  // Render numbered word pills when passphrase is visible so writing on paper is effortless
+  const passInput = document.getElementById('passphrase');
+  const pillsEl = document.getElementById('passphrase-word-pills');
+  if (pillsEl && passInput) {
+    const words = evalRes.normalized ? evalRes.normalized.split(' ').filter(Boolean) : [];
+    if (words.length > 0 && passInput.type === 'text') {
+      pillsEl.innerHTML = words.map(function(w, i) {
+        return '<div class="word-pill"><span class="word-pill-num">' + (i + 1) + '.</span><span>' + escapeHtml(w) + '</span></div>';
+      }).join('');
+      pillsEl.style.display = 'grid';
+    } else {
+      pillsEl.style.display = 'none';
+    }
+  }
+  updateReadinessChecklist();
 }
 
 function secureRandomInt(max) {
@@ -1381,8 +1631,10 @@ function generateDiceware() {
     words.push(DICEWARE_WORDS[secureRandomInt(DICEWARE_WORDS.length)]);
   }
   const phrase = words.join(' ');
-  document.getElementById('passphrase').value = phrase;
-  document.getElementById('passphrase').type = 'text';
+  const passInput = document.getElementById('passphrase');
+  passInput.value = phrase;
+  passInput.type = 'text';
+  clearStudioError();
   updatePassphraseUI();
   showToast('Generated 6-word Diceware phrase (~77.5 bits entropy)!');
 }
@@ -1445,6 +1697,7 @@ function updateEmptyNotice() {
   
   const countBadge = document.getElementById('sidebar-cards-count');
   if (countBadge) countBadge.innerText = container ? container.children.length : 0;
+  updateReadinessChecklist();
 }
 
 function getDefaultTitleForType(type, service) {
@@ -1471,8 +1724,12 @@ function getCardIcon(type) {
   }
 }
 
-function selectSection(sectionId) {
+function selectSection(sectionId, shouldScrollMobile) {
   activeSection = sectionId;
+  if (previewTotpInterval) {
+    clearInterval(previewTotpInterval);
+    previewTotpInterval = null;
+  }
   const navPass = document.getElementById('nav-item-passphrase');
   const navSet = document.getElementById('nav-item-settings');
   const panelPass = document.getElementById('panel-passphrase');
@@ -1524,6 +1781,20 @@ function selectSection(sectionId) {
 
     updateSidebarCardsHighlight();
     renderLivePreview(sectionId);
+    if (activeCardEl && activeCardEl.dataset.type === 'totp_group') {
+      previewTotpInterval = setInterval(function() {
+        if (currentSelectedCardId === sectionId) {
+          refreshPreviewTOTPs(sectionId);
+        }
+      }, 1000);
+    }
+  }
+
+  if (shouldScrollMobile && typeof window.innerWidth === 'number' && window.innerWidth <= 960) {
+    const canvas = document.getElementById('studio-canvas');
+    if (canvas && typeof canvas.scrollIntoView === 'function') {
+      canvas.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 }
 
@@ -1604,7 +1875,7 @@ function renderSidebarCards() {
     row.dataset.id = cardId;
 
     row.innerHTML = 
-      '<div class="sidebar-card-info" onclick="selectSection(\'' + cardId + '\')">' +
+      '<div class="sidebar-card-info" onclick="selectSection(\'' + cardId + '\', true)">' +
         '<div class="sidebar-card-icon">' + icon + '</div>' +
         '<div class="sidebar-card-text">' +
           '<div class="sidebar-card-title">Card</div>' +
@@ -1753,19 +2024,21 @@ function renderLivePreview(cardId) {
     html += '</div></div>';
   } else if (type === 'totp_group') {
     const rows = card.querySelectorAll('.totp-rows-container .kv-row');
-    html += '<div class="preview-item-row"><div class="preview-label">Live In-Browser TOTP Seeds</div>';
+    html += '<div class="preview-item-row"><div class="preview-label">Live In-Browser TOTP Verification</div>';
     if (rows.length === 0) {
       html += '<div style="font-size:0.8rem; color:var(--text-muted);">No TOTP seeds configured.</div>';
     } else {
-      rows.forEach(function(r) {
+      const secsLeft = 30 - (Math.floor(Date.now() / 1000) % 30);
+      rows.forEach(function(r, idx) {
         const acc = r.querySelector('.totp-acc')?.value.trim() || 'Account';
+        const sec = r.querySelector('.totp-sec')?.value.trim() || '';
         html += 
           '<div class="preview-totp-display">' +
             '<div>' +
               '<div style="font-size: 0.8rem; font-weight: 600;">' + escapeHtml(acc) + '</div>' +
-              '<div style="font-size: 0.7rem; color: var(--text-muted);">Refreshes every 30s</div>' +
+              '<div class="preview-totp-sub" id="preview-totp-sub-' + idx + '" style="font-size: 0.7rem; color: var(--text-muted);">' + (sec ? ('Refreshes in ' + secsLeft + 's') : 'Enter Base32 secret to verify') + '</div>' +
             '</div>' +
-            '<div class="preview-totp-code">849 201</div>' +
+            '<div class="preview-totp-code" id="preview-totp-code-' + idx + '">' + (sec ? '··· ···' : '--- ---') + '</div>' +
           '</div>';
       });
     }
@@ -1801,6 +2074,74 @@ function renderLivePreview(cardId) {
 
   html += '</div>';
   container.innerHTML = html;
+  if (type === 'totp_group') {
+    refreshPreviewTOTPs(cardId);
+  }
+}
+
+function previewBase32ToBuffer(base32) {
+  if (!base32 || typeof base32 !== 'string') throw new Error('Empty secret');
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const cleanStr = base32.toUpperCase().replace(/[^A-Z2-7]/g, '');
+  if (cleanStr.length < 8) throw new Error('Invalid Base32');
+  let bits = 0, value = 0, index = 0;
+  const output = new Uint8Array((cleanStr.length * 5) / 8 | 0);
+  for (let i = 0; i < cleanStr.length; i++) {
+    value = (value << 5) | alphabet.indexOf(cleanStr[i]);
+    bits += 5;
+    if (bits >= 8) {
+      output[index++] = (value >>> (bits - 8)) & 255;
+      bits -= 8;
+    }
+  }
+  return output.subarray(0, index);
+}
+
+async function generatePreviewTOTP(base32Secret, epochMs) {
+  const keyBuffer = previewBase32ToBuffer(base32Secret);
+  const key = await window.crypto.subtle.importKey('raw', keyBuffer, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+  const timeStep = Math.floor((epochMs === undefined ? Date.now() : epochMs) / 30000);
+  const timeBuffer = new ArrayBuffer(8);
+  new DataView(timeBuffer).setUint32(4, timeStep, false);
+  const sig = new Uint8Array(await window.crypto.subtle.sign('HMAC', key, timeBuffer));
+  const offset = sig[sig.length - 1] & 0x0f;
+  const code = (((sig[offset] & 0x7f) << 24) | ((sig[offset + 1] & 0xff) << 16) | ((sig[offset + 2] & 0xff) << 8) | (sig[offset + 3] & 0xff)) % 1000000;
+  return code.toString().padStart(6, '0');
+}
+
+async function refreshPreviewTOTPs(cardId) {
+  const card = document.querySelector('#cards-container .card-item[data-id="' + cardId + '"]');
+  if (!card || card.dataset.type !== 'totp_group') return;
+  const rows = card.querySelectorAll('.totp-rows-container .kv-row');
+  const secsLeft = 30 - (Math.floor(Date.now() / 1000) % 30);
+  for (let i = 0; i < rows.length; i++) {
+    const sec = rows[i].querySelector('.totp-sec')?.value.trim() || '';
+    const codeEl = document.getElementById('preview-totp-code-' + i);
+    const subEl = document.getElementById('preview-totp-sub-' + i);
+    if (!codeEl) continue;
+    if (!sec) {
+      codeEl.textContent = '--- ---';
+      codeEl.style.color = 'var(--text-muted)';
+      if (subEl) subEl.textContent = 'Enter Base32 secret to verify';
+      continue;
+    }
+    try {
+      const code = await generatePreviewTOTP(sec);
+      codeEl.textContent = code.slice(0, 3) + ' ' + code.slice(3);
+      codeEl.style.color = 'var(--status-green-text)';
+      if (subEl) {
+        subEl.textContent = '✓ Live match • refreshes in ' + secsLeft + 's';
+        subEl.style.color = 'var(--text-muted)';
+      }
+    } catch (e) {
+      codeEl.textContent = 'INVALID';
+      codeEl.style.color = 'var(--status-red-text)';
+      if (subEl) {
+        subEl.textContent = '⚠ Check Base32 secret (A-Z, 2-7)';
+        subEl.style.color = 'var(--status-red-text)';
+      }
+    }
+  }
 }
 
 function addCard(type, data) {
@@ -2060,6 +2401,8 @@ function addCard(type, data) {
   }
 
   card.addEventListener('input', function() {
+    hasUnsavedEdits = true;
+    dismissSampleBanner();
     updateSidebarCardRow(cardId);
     if (currentSelectedCardId === cardId) {
       renderLivePreview(cardId);
@@ -2284,6 +2627,9 @@ function loadSampleData(isInitialLoad) {
   }
   document.getElementById('stale-months').value = '6';
   updatePassphraseUI();
+  hasUnsavedEdits = false;
+  const sampleBanner = document.getElementById('sample-data-banner');
+  if (sampleBanner) sampleBanner.style.display = 'flex';
   
   if (isInitialLoad !== true) {
     const first = document.querySelector('#cards-container .card-item');
@@ -2451,16 +2797,17 @@ function triggerDownload(filename, textContent, mimeType) {
 }
 
 async function handleBuildVault() {
+  clearStudioError();
   const pass = document.getElementById('passphrase').value;
   const entropy = evaluatePassphraseEntropy(pass);
   if (!entropy.valid) {
-    alert('Passphrase error: ' + entropy.reason);
+    showStudioError('Passphrase error: ' + entropy.reason);
     selectSection('passphrase');
     document.getElementById('passphrase').focus();
     return;
   }
   if (entropy.normalized && entropy.normalized.toLowerCase() === PUBLIC_SAMPLE_PASSPHRASE) {
-    alert('Security Error: Do not encrypt a recovery vault with the public example passphrase. Please generate or enter a unique 6-word Diceware passphrase.');
+    showStudioError('Security Error: Do not encrypt a recovery vault with the public example passphrase. Please generate or enter a unique 6-word Diceware passphrase.');
     selectSection('passphrase');
     document.getElementById('passphrase').focus();
     return;
@@ -2468,13 +2815,13 @@ async function handleBuildVault() {
 
   const items = getCardsData();
   if (items.length === 0) {
-    alert('Please add at least one credential card to your vault.');
+    showStudioError('Please add at least one credential card to your vault.');
     return;
   }
 
   const domain = document.getElementById('recovery-domain').value.trim() || 'recovery.yourdomain.com';
   if (!isValidDomain(domain)) {
-    alert('Invalid Recovery DNS Subdomain: "' + domain + '". Enter a valid hostname (e.g. sos.yourdomain.com) without https:// or trailing slashes.');
+    showStudioError('Invalid Recovery DNS Subdomain: "' + domain + '". Enter a valid hostname (e.g. sos.yourdomain.com) without https:// or trailing slashes.');
     selectSection('settings');
     document.getElementById('recovery-domain').focus();
     return;
@@ -2518,7 +2865,7 @@ async function handleBuildVault() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
   } catch (err) {
-    alert('Encryption error: ' + err.message);
+    showStudioError('Encryption error: ' + err.message);
   } finally {
     btn.disabled = false;
     statusDiv.style.display = 'none';
@@ -2526,17 +2873,54 @@ async function handleBuildVault() {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-  document.getElementById('passphrase').addEventListener('input', updatePassphraseUI);
+  // Show Home back link when served over HTTP(S) (e.g. idrecoverykit.com/app/)
+  const homeLink = document.getElementById('home-back-link');
+  if (homeLink && window.location && /^https?:$/i.test(window.location.protocol)) {
+    homeLink.style.display = 'inline-flex';
+  }
+
+  window.addEventListener('beforeunload', function(e) {
+    if (hasUnsavedEdits) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  document.getElementById('passphrase').addEventListener('input', function() {
+    hasUnsavedEdits = true;
+    clearStudioError();
+    updatePassphraseUI();
+  });
 
   document.getElementById('btn-toggle-passphrase').addEventListener('click', function() {
     const p = document.getElementById('passphrase');
     p.type = p.type === 'password' ? 'text' : 'password';
+    updatePassphraseUI();
   });
 
-  document.getElementById('btn-generate-diceware').addEventListener('click', generateDiceware);
+  document.getElementById('btn-generate-diceware').addEventListener('click', function(e) {
+    e.stopPropagation();
+    generateDiceware();
+  });
+  document.getElementById('btn-generate-diceware-main').addEventListener('click', generateDiceware);
+  document.getElementById('btn-copy-passphrase').addEventListener('click', function() {
+    const val = document.getElementById('passphrase').value.trim();
+    if (!val) {
+      showStudioError('Generate or enter a passphrase before copying.');
+      return;
+    }
+    copyText(val);
+  });
+  document.getElementById('btn-start-fresh').addEventListener('click', function() {
+    dismissSampleBanner();
+    document.getElementById('cards-container').innerHTML = '';
+    renderSidebarCards();
+    addCard('password_manager');
+    showToast('Started with a blank vault!');
+  });
   document.getElementById('btn-random-canary').addEventListener('click', generateCanaryCode);
-  document.getElementById('btn-load-sample').addEventListener('click', loadSampleData);
-  document.getElementById('btn-reset-all').addEventListener('click', clearAll);
+  document.getElementById('btn-load-sample').addEventListener('click', function() { loadSampleData(false); });
+  document.getElementById('btn-reset-all').addEventListener('click', function() { clearAll(false); });
 
   document.getElementById('editor-btn-up').addEventListener('click', function() {
     if (currentSelectedCardId) moveCardUp(currentSelectedCardId);
@@ -2551,6 +2935,7 @@ document.addEventListener('DOMContentLoaded', function() {
   document.getElementById('recovery-domain').addEventListener('input', function(e) {
     const el = document.getElementById('sidebar-domain-status');
     if (el) el.innerText = e.target.value.trim() || 'recovery.yourdomain.com';
+    updateReadinessChecklist();
   });
 
   document.getElementById('btn-select-template').addEventListener('click', function() {
@@ -2607,11 +2992,13 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         renderSidebarCards();
+        dismissSampleBanner();
+        hasUnsavedEdits = true;
         const first = document.querySelector('#cards-container .card-item');
         if (first) selectSection(first.dataset.id);
         showToast('Imported payload.json successfully!');
       } catch (err) {
-        alert('Invalid JSON file: ' + err.message);
+        showStudioError('Invalid JSON file: ' + err.message);
       }
     };
     reader.readAsText(file);
@@ -2633,15 +3020,23 @@ document.addEventListener('DOMContentLoaded', function() {
 
   document.getElementById('btn-download-html').addEventListener('click', function() {
     if (!generatedHtml) {
-      alert('No vault generated yet.');
+      showStudioError('No vault generated yet.');
       return;
     }
+    hasUnsavedEdits = false;
     triggerDownload('index.html', generatedHtml);
   });
 
   document.getElementById('btn-copy-ciphertext').addEventListener('click', function() {
     if (generatedCiphertextB64) {
       copyText(generatedCiphertextB64);
+    }
+  });
+
+  document.getElementById('btn-copy-ciphertext-chunks').addEventListener('click', function() {
+    if (generatedCiphertextB64) {
+      const chunks = generatedCiphertextB64.match(/.{1,255}/g) || [];
+      copyText(chunks.map(function(c) { return '"' + c + '"'; }).join(' '));
     }
   });
 
@@ -2675,16 +3070,19 @@ document.addEventListener('DOMContentLoaded', function() {
   tabVercelBtn.addEventListener('click', function() { selectTab(tabVercelBtn, tabVercelContent); });
   tabGitBtn.addEventListener('click', function() { selectTab(tabGitBtn, tabGitContent); });
 
-  document.getElementById('btn-back-to-edit').addEventListener('click', function() {
+  function returnToEditView() {
     document.getElementById('view-deploy').style.display = 'none';
     document.getElementById('view-form').style.display = 'block';
-  });
+  }
+  document.getElementById('btn-back-to-edit').addEventListener('click', returnToEditView);
+  document.getElementById('btn-back-to-edit-top').addEventListener('click', returnToEditView);
 
   document.getElementById('btn-purge-and-lock').addEventListener('click', function() {
     if (!confirm('This will wipe all generated ciphertext and sensitive fields from browser memory. Proceed?')) return;
     generatedCiphertextB64 = null;
     generatedHtml = null;
     activeTemplate = null;
+    hasUnsavedEdits = false;
     document.getElementById('dns-record-value').innerText = '';
     document.getElementById('recovery-domain').value = 'recovery.yourdomain.com';
     const domainStatus = document.getElementById('sidebar-domain-status');

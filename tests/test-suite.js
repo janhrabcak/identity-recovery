@@ -404,7 +404,20 @@ async function runTests() {
   if (dohAttempts !== 2 || !sawAbortSignal || dohFailoverDoc.getElementById("ciphertext-input").value !== minimalCiphertext) {
     throw new Error(`Test 8 Failed: Expected AbortSignal + failover to Google DoH for minimal (${minimalCiphertext.length}-char) vault (attempts=${dohAttempts}, signal=${sawAbortSignal})!`);
   }
-  console.log("✓ Test 8 Passed: Real fetchPayloadFromDns handles 255-byte chunks, AbortSignal timeout failover, and minimal <100-char vaults.");
+  // 8c: Editable #dns-domain-input overrides RECOVERY_DNS_DOMAIN
+  let customFetchedUrl = '';
+  const { sandboxContext: dohCustomCtx, sandboxDocument: dohCustomDoc } = createTerminalSandbox(html, {
+    fetchImpl: async (url) => {
+      customFetchedUrl = url;
+      return { ok: true, json: async () => ({ Answer: [{ type: 16, data: minimalCiphertext }] }) };
+    }
+  });
+  dohCustomDoc.getElementById("dns-domain-input").value = "vault.custom-domain.example";
+  await dohCustomCtx.fetchPayloadFromDns();
+  if (!customFetchedUrl.includes("name=vault.custom-domain.example")) {
+    throw new Error(`Test 8 Failed: #dns-domain-input did not override RECOVERY_DNS_DOMAIN! URL: ${customFetchedUrl}`);
+  }
+  console.log("✓ Test 8 Passed: Real fetchPayloadFromDns handles 255-byte chunks, AbortSignal timeout failover, custom DNS domain input, and minimal <100-char vaults.");
 
   // Test 9: Configurable Recovery DNS Domain check
   console.log("\n[Test 9] Configurable Recovery DNS Domain Verification");
@@ -848,22 +861,37 @@ async function runTests() {
   if (!builderBlobs[0] || builderBlobs[0].type !== 'application/json') {
     throw new Error(`Test 17 Failed: triggerDownload('payload.json') used wrong MIME type: ${builderBlobs[0]?.type}`);
   }
-  // Verify handleBuildVault blocks encrypting with the public example passphrase
+  // Verify handleBuildVault blocks encrypting with the public example passphrase via inline error banner
   builderDoc.getElementById('passphrase').value = 'correct horse battery staple zebra guitar';
-  builderAlerts.length = 0;
+  builderCtx.clearStudioError();
   await builderCtx.handleBuildVault();
-  if (!builderAlerts.some(a => a.includes('public example passphrase'))) {
-    throw new Error(`Test 17 Failed: handleBuildVault did not block the public example passphrase! Alerts: ${JSON.stringify(builderAlerts)}`);
+  if (builderDoc.getElementById('studio-error-banner').style.display !== 'flex' ||
+      !builderDoc.getElementById('studio-error-text').textContent.includes('public example passphrase')) {
+    throw new Error(`Test 17 Failed: handleBuildVault did not block the public example passphrase via #studio-error-banner! Text: ${builderDoc.getElementById('studio-error-text').textContent}`);
   }
-  // Verify handleBuildVault rejects invalid recovery-domain
+  // Verify handleBuildVault rejects invalid recovery-domain via inline error banner
   builderDoc.getElementById('passphrase').value = 'abacus abdomen abdominal abide abiding ability';
   builderDoc.getElementById('recovery-domain').value = 'https://bad.example.com/';
-  builderAlerts.length = 0;
+  builderCtx.clearStudioError();
   await builderCtx.handleBuildVault();
-  if (!builderAlerts.some(a => a.includes('Invalid Recovery DNS Subdomain'))) {
-    throw new Error(`Test 17 Failed: handleBuildVault did not reject invalid recovery domain! Alerts: ${JSON.stringify(builderAlerts)}`);
+  if (builderDoc.getElementById('studio-error-banner').style.display !== 'flex' ||
+      !builderDoc.getElementById('studio-error-text').textContent.includes('Invalid Recovery DNS Subdomain')) {
+    throw new Error(`Test 17 Failed: handleBuildVault did not reject invalid recovery domain via #studio-error-banner! Text: ${builderDoc.getElementById('studio-error-text').textContent}`);
   }
+  builderCtx.clearStudioError();
   builderDoc.getElementById('recovery-domain').value = 'recovery.yourdomain.com';
+  // Verify live TOTP preview helper matches RFC 6238 vector and word pills render when passphrase visible
+  const previewTotp = await builderCtx.generatePreviewTOTP('JBSWY3DPEHPK3PXP', 1700000000000);
+  if (previewTotp !== '324550') {
+    throw new Error(`Test 17 Failed: builder.html generatePreviewTOTP expected '324550', got '${previewTotp}'`);
+  }
+  builderDoc.getElementById('passphrase').value = 'abacus abdomen abdominal abide abiding ability';
+  builderDoc.getElementById('passphrase').type = 'text';
+  builderCtx.updatePassphraseUI();
+  if (builderDoc.getElementById('passphrase-word-pills').style.display !== 'grid' ||
+      !builderDoc.getElementById('passphrase-word-pills').innerHTML.includes('ability')) {
+    throw new Error("Test 17 Failed: builder.html updatePassphraseUI did not render numbered word pills!");
+  }
   const builderCiphertext = await builderCtx.encryptPayload(samplePayload, passphrase);
   const crossDecrypted = await decryptPayload(builderCiphertext, passphrase);
   if (crossDecrypted.metadata.canaryCode !== samplePayload.metadata.canaryCode) {
@@ -1148,9 +1176,21 @@ async function runTests() {
   if (String(sandboxDocument.getElementById('rem-count-dup-codes').textContent) !== '1') {
     throw new Error(`Test 19 Failed: Out-of-bounds sessionStorage indices were not clamped (rem-count=${sandboxDocument.getElementById('rem-count-dup-codes').textContent})`);
   }
-  // Test legacy payload rendering and lockVault
+  // Test live clipboard auto-scrub countdown notice on copyValue
+  await sandboxContext.copyValue(sandboxDocument.createElement('button'), 'DEMO-SECRET-VALUE');
+  const clipNotice = sandboxDocument.getElementById('clipboard-notice');
+  if (!clipNotice.children[0]?.textContent?.includes('auto-clears from clipboard in') ||
+      clipNotice.children[1]?.textContent !== 'Clear Now') {
+    throw new Error(`Test 19 Failed: copyValue did not render live clipboard scrub countdown + Clear Now button!`);
+  }
+  // Test legacy payload rendering and lockVault resets inputs
+  sandboxDocument.getElementById('dns-domain-input').value = 'custom.example.com';
   sandboxContext.renderVault(legacySample);
   sandboxContext.lockVault();
+  if (sandboxDocument.getElementById('dns-domain-input').value !== 'recovery.yourdomain.com' ||
+      sandboxDocument.getElementById('passphrase-input').type !== 'password') {
+    throw new Error("Test 19 Failed: lockVault did not reset #dns-domain-input and #passphrase-input!");
+  }
 
   console.log("✓ Test 19 Passed: Modular Credential Card Architecture, DOM Rendering & Normalization Parity verified.");
 
