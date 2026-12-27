@@ -9,13 +9,14 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { randomInt } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import {
   encryptPayload,
   evaluatePassphraseEntropy,
-  escapeHtmlAttr,
+  injectIntoTemplate,
+  isValidDomain,
   promptUser
 } from './encrypt.js';
 
@@ -38,9 +39,14 @@ async function main() {
   const args = process.argv.slice(2);
 
   // If user passed existing payload or script arguments directly, forward to deploy.sh if available
-  if (args.length > 0 && fs.existsSync(path.join(REPO_ROOT, 'scripts', 'deploy.sh')) && process.platform !== 'win32') {
-    const child = spawn(path.join(REPO_ROOT, 'scripts', 'deploy.sh'), args, { stdio: 'inherit' });
-    child.on('exit', code => process.exit(code || 0));
+  const deployScript = path.join(REPO_ROOT, 'scripts', 'deploy.sh');
+  if (args.length > 0 && fs.existsSync(deployScript) && process.platform !== 'win32') {
+    const child = spawn('bash', [deployScript, ...args], { stdio: 'inherit' });
+    child.on('error', (err) => {
+      console.error(`Error launching deploy.sh: ${err.message}`);
+      process.exit(1);
+    });
+    child.on('exit', code => process.exit(code ?? 1));
     return;
   }
 
@@ -75,7 +81,17 @@ async function main() {
     }
   }
 
-  const payload = JSON.parse(fs.readFileSync(payloadPath, 'utf8'));
+  let payload;
+  try {
+    payload = JSON.parse(fs.readFileSync(payloadPath, 'utf8'));
+  } catch (err) {
+    console.error(`Error: '${payloadPath}' is not valid JSON: ${err.message}`);
+    process.exit(1);
+  }
+  if (!payload || typeof payload !== 'object') {
+    console.error(`Error: '${payloadPath}' must contain a JSON object.`);
+    process.exit(1);
+  }
   payload.metadata = payload.metadata || {};
   payload.metadata.generatedAt = new Date().toISOString();
   if (payload.metadata.staleAfterMonths === undefined) {
@@ -116,7 +132,16 @@ async function main() {
 
   // Step 3: Recovery Domain
   console.log('\n--- Step 3: Recovery DNS Domain ---');
-  const recoveryDomain = await promptText('Enter your recovery domain (e.g. sos.yourdomain.com): ') || 'sos.yourdomain.com';
+  let recoveryDomain = 'sos.yourdomain.com';
+  while (true) {
+    const domainInput = await promptText('Enter your recovery domain (e.g. sos.yourdomain.com): ');
+    recoveryDomain = domainInput || 'sos.yourdomain.com';
+    if (!isValidDomain(recoveryDomain)) {
+      console.log(`❌ Invalid domain '${recoveryDomain}'. Enter a valid FQDN (e.g. sos.yourdomain.com).\n`);
+      continue;
+    }
+    break;
+  }
 
   // Step 4: Encrypt
   console.log('\n--- Step 4: Encrypting Payload ---');
@@ -127,23 +152,8 @@ async function main() {
   // Step 5: Pillar 1 - HTML Web Terminal
   const templatePath = path.join(REPO_ROOT, 'public', 'index.html');
   if (fs.existsSync(templatePath)) {
-    let html = fs.readFileSync(templatePath, 'utf8');
-    html = html.replace(
-      /const EMBEDDED_CIPHERTEXT = "[^"]*";/,
-      `const EMBEDDED_CIPHERTEXT = "${ciphertextB64}";`
-    );
-    html = html.replace(
-      /<meta name="vault-generated-at" content="[^"]*">/,
-      `<meta name="vault-generated-at" content="${escapeHtmlAttr(payload.metadata.generatedAt)}">`
-    );
-    html = html.replace(
-      /<meta name="vault-stale-after-months" content="[^"]*">/,
-      `<meta name="vault-stale-after-months" content="${escapeHtmlAttr(String(payload.metadata.staleAfterMonths))}">`
-    );
-    html = html.replace(
-      /<meta name="recovery-dns-domain" content="[^"]*">/,
-      `<meta name="recovery-dns-domain" content="${escapeHtmlAttr(recoveryDomain)}">`
-    );
+    const templateHtml = fs.readFileSync(templatePath, 'utf8');
+    const html = injectIntoTemplate(templateHtml, ciphertextB64, payload.metadata, recoveryDomain);
     fs.writeFileSync('recovery-vault.html', html, 'utf8');
     console.log(`✓ Pillar 1: Generated standalone 'recovery-vault.html' (Ready to host on Cloudflare / Netlify / Vercel)`);
   }
@@ -173,7 +183,16 @@ async function main() {
   console.log('3. Shred plaintext: rm -P payload.json (or shred -u payload.json)\n');
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+function isDirectRun(metaUrl) {
+  if (!process.argv[1]) return false;
+  try {
+    return metaUrl === pathToFileURL(fs.realpathSync(process.argv[1])).href;
+  } catch {
+    return metaUrl === pathToFileURL(path.resolve(process.argv[1])).href;
+  }
+}
+
+if (isDirectRun(import.meta.url)) {
   main().catch(err => {
     console.error('Error:', err.message);
     process.exit(1);

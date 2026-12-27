@@ -7,8 +7,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync, execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -58,7 +58,10 @@ export function evaluateVaultFreshness(htmlContent, htmlFilePath = null) {
   // 2. Fallback: inspect git commit timestamp if file path is available
   if (!generatedAtStr && htmlFilePath && fs.existsSync(htmlFilePath)) {
     try {
-      const gitDate = execFileSync('git', ['log', '-1', '--format=%cI', htmlFilePath], { encoding: 'utf8' }).trim();
+      const gitDate = execFileSync('git', ['log', '-1', '--format=%cI', htmlFilePath], {
+        cwd: path.dirname(htmlFilePath),
+        encoding: 'utf8'
+      }).trim();
       if (gitDate) {
         generatedAtStr = gitDate;
       }
@@ -129,7 +132,8 @@ export function evaluateVaultFreshness(htmlContent, htmlFilePath = null) {
 function writeGitHubOutput(key, value) {
   const outputFile = process.env.GITHUB_OUTPUT;
   if (outputFile) {
-    fs.appendFileSync(outputFile, `${key}=${value}\n`, 'utf8');
+    const safeVal = String(value).replace(/\r?\n/g, ' ');
+    fs.appendFileSync(outputFile, `${key}=${safeVal}\n`, 'utf8');
   }
 }
 
@@ -311,6 +315,10 @@ export async function sendWebhookNotification(result, webhookUrl = process.env.S
     };
   }
 
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    reqInit.signal = AbortSignal.timeout(10000);
+  }
+
   try {
     const res = await fetch(url, reqInit);
     if (res.ok) {
@@ -379,7 +387,16 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === new URL(process.argv[1], 'file://').href) {
+function isDirectRun(metaUrl) {
+  if (!process.argv[1]) return false;
+  try {
+    return metaUrl === pathToFileURL(fs.realpathSync(process.argv[1])).href;
+  } catch {
+    return metaUrl === pathToFileURL(path.resolve(process.argv[1])).href;
+  }
+}
+
+if (isDirectRun(import.meta.url)) {
   main().catch((err) => {
     console.error('Fatal error:', err);
     process.exit(1);

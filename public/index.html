@@ -1818,7 +1818,6 @@ var qrcodegen;
       "recovery.yourdomain.com";
 
     let currentPayload = null;
-    let usedCodeIndices = new Set();
     let vaultSessionStorageKey = "recovery_used_codes";
     let activeTotpList = [];
     let totpInterval = null;
@@ -1998,22 +1997,28 @@ var qrcodegen;
 
       let rawData = null;
       for (const url of endpoints) {
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timeoutId = controller ? setTimeout(() => controller.abort(), 7000) : null;
         try {
-          const res = await fetch(url, { headers: { "Accept": "application/dns-json" } });
+          const fetchOpts = { headers: { "Accept": "application/dns-json" } };
+          if (controller) fetchOpts.signal = controller.signal;
+          const res = await fetch(url, fetchOpts);
           if (res.ok) {
             const json = await res.json();
             const txtAnswers = (json.Answer || []).filter(a => a.type === 16);
-            // Find the TXT record containing base64 ciphertext (longest record matching base64 charset)
+            // Find the TXT record containing base64 ciphertext (longest record matching base64 charset; min ~60 chars for AES-GCM wire format)
             const txtAnswer = txtAnswers
               .sort((a, b) => (b.data || '').length - (a.data || '').length)
-              .find(a => a.data && a.data.replace(/["\s]/g, '').length > 100 && /^["A-Za-z0-9+/=\s]+$/.test(a.data));
+              .find(a => a.data && a.data.replace(/["\s]/g, '').length >= 60 && /^["A-Za-z0-9+/=\s]+$/.test(a.data));
             if (txtAnswer && txtAnswer.data) {
               rawData = txtAnswer.data;
               break;
             }
           }
         } catch (e) {
-          // Try next endpoint on failure
+          // Try next endpoint on timeout or network failure
+        } finally {
+          if (timeoutId) clearTimeout(timeoutId);
         }
       }
 
@@ -2081,12 +2086,18 @@ var qrcodegen;
         }, CLIPBOARD_SCRUB_TIMEOUT_MS);
 
         if (buttonEl) {
-          const originalText = buttonEl.textContent;
+          if (!buttonEl.dataset.originalLabel) {
+            buttonEl.dataset.originalLabel = buttonEl.textContent;
+          }
+          clearTimeout(buttonEl._copyResetTimer);
           buttonEl.textContent = "✓ Copied! (clears in 45s)";
           buttonEl.classList.add("copied");
-          setTimeout(() => {
-            buttonEl.textContent = originalText;
+          buttonEl._copyResetTimer = setTimeout(() => {
+            if (buttonEl.dataset.originalLabel) {
+              buttonEl.textContent = buttonEl.dataset.originalLabel;
+            }
             buttonEl.classList.remove("copied");
+            buttonEl._copyResetTimer = null;
           }, 2000);
         }
       }
@@ -2287,6 +2298,19 @@ var qrcodegen;
       return clean || fallback;
     }
 
+    let usedRenderCardIds = new Set();
+
+    function getUniqueCardId(rawId, fallback) {
+      const base = sanitizeCardId(rawId, fallback);
+      let candidate = base;
+      let suffix = 2;
+      while (usedRenderCardIds.has(candidate)) {
+        candidate = `${base}-${suffix++}`;
+      }
+      usedRenderCardIds.add(candidate);
+      return candidate;
+    }
+
     /**
      * Render the decrypted vault contents into the DOM safely.
      */
@@ -2306,6 +2330,7 @@ var qrcodegen;
       }
       activeTotpList = [];
       usedBackupCodesMap.clear();
+      usedRenderCardIds.clear();
 
       let hasTotp = false;
       const items = Array.isArray(payload.items) ? payload.items : [];
@@ -2422,15 +2447,19 @@ var qrcodegen;
       return `recovery_used_codes_${canary}_${cardId}`;
     }
 
-    function loadUsedCodesForCard(cardId) {
+    function loadUsedCodesForCard(cardId, maxLength) {
+      const filterValid = (arr) => {
+        if (!Array.isArray(arr)) return new Set();
+        return new Set(arr.filter(idx => Number.isInteger(idx) && idx >= 0 && (maxLength === undefined || idx < maxLength)));
+      };
       try {
         const stored = sessionStorage.getItem(getCardSessionKey(cardId));
         if (stored) {
-          return new Set(JSON.parse(stored));
+          return filterValid(JSON.parse(stored));
         }
         if (cardId === "legacy-codes" && vaultSessionStorageKey) {
           const legacy = sessionStorage.getItem(vaultSessionStorageKey);
-          if (legacy) return new Set(JSON.parse(legacy));
+          if (legacy) return filterValid(JSON.parse(legacy));
         }
       } catch (e) {}
       return new Set();
@@ -2446,7 +2475,7 @@ var qrcodegen;
      * Render a Password Manager credential card
      */
     function renderPasswordManagerCard(item, cardIndex) {
-      const cardId = sanitizeCardId(item.id, `pm-${cardIndex}`);
+      const cardId = getUniqueCardId(item.id, `pm-${cardIndex}`);
       const card = document.createElement("section");
       card.className = "card";
       card.id = `card-${cardId}`;
@@ -2545,17 +2574,17 @@ var qrcodegen;
      * Render Backup Codes Card with interactive strikethrough tracker
      */
     function renderBackupCodesCard(item, cardIndex) {
-      const cardId = sanitizeCardId(item.id, `codes-${cardIndex}`);
+      const cardId = getUniqueCardId(item.id, `codes-${cardIndex}`);
       const card = document.createElement("section");
       card.className = "card";
       card.id = `card-${cardId}`;
 
       const title = item.title || (item.service ? `${item.service} Backup Codes` : "Emergency Backup Codes");
       const service = item.service || "Single-Use Emergency Authenticator";
-      const codes = Array.isArray(item.codes) ? item.codes : [];
+      const codes = Array.isArray(item.codes) ? item.codes.map(c => String(c)) : [];
 
       if (!usedBackupCodesMap.has(cardId)) {
-        usedBackupCodesMap.set(cardId, loadUsedCodesForCard(cardId));
+        usedBackupCodesMap.set(cardId, loadUsedCodesForCard(cardId, codes.length));
       }
       const usedSet = usedBackupCodesMap.get(cardId);
 
@@ -2570,7 +2599,7 @@ var qrcodegen;
       card.appendChild(header);
 
       const desc = document.createElement("p");
-      desc.style = "font-size: 0.825rem; color: var(--text-secondary); margin-bottom: 14px;";
+      desc.style.cssText = "font-size: 0.825rem; color: var(--text-secondary); margin-bottom: 14px;";
       desc.innerHTML = `Each backup code can only be used once. Click any code or its checkbox to strike it through as <strong>USED</strong> so you don't burn recovery attempts.`;
       card.appendChild(desc);
 
@@ -2705,9 +2734,11 @@ var qrcodegen;
         if (remaining === 0 && codes.length > 0) {
           nextBtn.disabled = true;
           nextBtn.textContent = "No Unused Codes Left";
+          nextBtn.dataset.originalLabel = "No Unused Codes Left";
         } else {
           nextBtn.disabled = false;
           nextBtn.textContent = "⚡ Copy Next Unused Code";
+          nextBtn.dataset.originalLabel = "⚡ Copy Next Unused Code";
         }
       }
     }
@@ -2754,7 +2785,7 @@ var qrcodegen;
      * Render Seed Phrase Card
      */
     function renderSeedPhraseCard(item, cardIndex) {
-      const cardId = sanitizeCardId(item.id, `seed-${cardIndex}`);
+      const cardId = getUniqueCardId(item.id, `seed-${cardIndex}`);
       const card = document.createElement("section");
       card.className = "card";
       card.id = `card-${cardId}`;
@@ -2777,14 +2808,14 @@ var qrcodegen;
       card.appendChild(header);
 
       const actionsBar = document.createElement("div");
-      actionsBar.style = "display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;";
+      actionsBar.style.cssText = "display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;";
 
       const leftNotice = document.createElement("span");
-      leftNotice.style = "font-size: 0.825rem; color: var(--text-secondary);";
+      leftNotice.style.cssText = "font-size: 0.825rem; color: var(--text-secondary);";
       leftNotice.textContent = "Keep offline. Numbered BIP-39 mnemonic recovery words:";
 
       const btnGroup = document.createElement("div");
-      btnGroup.style = "display: flex; gap: 8px;";
+      btnGroup.style.cssText = "display: flex; gap: 8px;";
 
       let masked = true;
       const toggleBtn = document.createElement("button");
@@ -2831,7 +2862,7 @@ var qrcodegen;
      * Render Custom Key-Value Card
      */
     function renderKeyValueCard(item, cardIndex) {
-      const cardId = sanitizeCardId(item.id, `kv-${cardIndex}`);
+      const cardId = getUniqueCardId(item.id, `kv-${cardIndex}`);
       const card = document.createElement("section");
       card.className = "card";
       card.id = `card-${cardId}`;
@@ -2904,7 +2935,7 @@ var qrcodegen;
      * Render Live TOTP Card
      */
     function renderTotpCard(item, cardIndex) {
-      const cardId = sanitizeCardId(item.id, `totp-${cardIndex}`);
+      const cardId = getUniqueCardId(item.id, `totp-${cardIndex}`);
       const card = document.createElement("section");
       card.className = "card";
       card.id = `card-${cardId}`;
@@ -2923,21 +2954,21 @@ var qrcodegen;
       card.appendChild(header);
 
       const desc = document.createElement("p");
-      desc.style = "font-size: 0.825rem; color: var(--text-secondary); margin-bottom: 14px;";
+      desc.style.cssText = "font-size: 0.825rem; color: var(--text-secondary); margin-bottom: 14px;";
       desc.textContent = "These live codes are generated directly in your browser. Ensure your system clock is accurate.";
       card.appendChild(desc);
 
       const barWrap = document.createElement("div");
-      barWrap.style = "width: 100%; height: 4px; background: var(--bg-surface-elevated); border-radius: 2px; margin-bottom: 16px; overflow: hidden;";
+      barWrap.style.cssText = "width: 100%; height: 4px; background: var(--bg-surface-elevated); border-radius: 2px; margin-bottom: 16px; overflow: hidden;";
       const bar = document.createElement("div");
       bar.className = "totp-progress-bar";
-      bar.style = "height: 100%; background: var(--accent-primary); width: 100%; transition: width 1s linear;";
+      bar.style.cssText = "height: 100%; background: var(--accent-primary); width: 100%; transition: width 1s linear;";
       barWrap.appendChild(bar);
       card.appendChild(barWrap);
 
       const grid = document.createElement("div");
       grid.className = "codes-grid";
-      grid.style = "grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));";
+      grid.style.cssText = "grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));";
 
       let seeds = [];
       if (Array.isArray(item.seeds)) {
@@ -2965,7 +2996,7 @@ var qrcodegen;
         const val = document.createElement("div");
         val.className = "cred-value";
         val.id = rowId;
-        val.style = "font-family: var(--font-mono); font-size: 1.25rem; letter-spacing: 2px;";
+        val.style.cssText = "font-family: var(--font-mono); font-size: 1.25rem; letter-spacing: 2px;";
         val.textContent = "------";
 
         content.appendChild(label);
@@ -2993,7 +3024,7 @@ var qrcodegen;
      * Render Emergency Notes Card
      */
     function renderNotesCard(item, cardIndex) {
-      const cardId = sanitizeCardId(item.id, `notes-${cardIndex}`);
+      const cardId = getUniqueCardId(item.id, `notes-${cardIndex}`);
       const card = document.createElement("section");
       card.className = "card";
       card.id = `card-${cardId}`;
@@ -3158,30 +3189,21 @@ var qrcodegen;
       setTimeout(() => notice.remove(), 2500);
     }
 
-    // Backward-compatibility stubs
-    function renderOnePassword() {}
-    function renderBackupCodes() {}
-    function renderEmergencyNotes() {}
-    function loadUsedCodesFromSession() {}
-    function saveUsedCodesToSession() {}
-    function toggleCodeUsed() {}
-    function copyNextUnusedCode() {}
-    function resetAllCodeStrikes() {}
-    function updateTrackerCounts() {}
-
-  
-
     function base32ToBuffer(base32) {
+      if (!base32 || typeof base32 !== "string") {
+        throw new Error("Invalid Base32 TOTP secret.");
+      }
       const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-      const cleanStr = base32.toUpperCase().replace(/=+$/, "");
+      const cleanStr = base32.toUpperCase().replace(/[^A-Z2-7]/g, "");
+      if (cleanStr.length === 0) {
+        throw new Error("Empty or invalid Base32 TOTP secret.");
+      }
       let bits = 0;
       let value = 0;
       let index = 0;
       const output = new Uint8Array((cleanStr.length * 5) / 8 | 0);
       for (let i = 0; i < cleanStr.length; i++) {
-        const char = cleanStr[i];
-        const val = alphabet.indexOf(char);
-        if (val === -1) continue;
+        const val = alphabet.indexOf(cleanStr[i]);
         value = (value << 5) | val;
         bits += 5;
         if (bits >= 8) {
@@ -3189,7 +3211,10 @@ var qrcodegen;
           bits -= 8;
         }
       }
-      return output;
+      if (index === 0) {
+        throw new Error("Base32 TOTP secret is too short.");
+      }
+      return output.subarray(0, index);
     }
 
     async function generateTOTP(base32Secret, epochMs = Date.now()) {
@@ -3211,10 +3236,6 @@ var qrcodegen;
         (sigView[offset + 3] & 0xff)
       ) % 1000000;
       return code.toString().padStart(6, "0");
-    }
-
-    async function updateTOTPs() {
-      await updateAllTOTPs();
     }
 
     function showQR(text) {
@@ -3268,7 +3289,7 @@ var qrcodegen;
         setTimeout(() => {
           document.body.removeChild(a);
           window.URL.revokeObjectURL(url);
-        }, 0);
+        }, 1000);
       }
     }
 

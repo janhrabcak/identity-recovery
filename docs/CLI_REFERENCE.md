@@ -105,8 +105,9 @@ node scripts/encrypt.js -i payload.json --embed-html public/index.html
 ENCRYPT_PASSPHRASE="my six secret diceware words phrase" \
   node scripts/encrypt.js -i payload.json -o ciphertext.b64
 
-# 4. Verify decryption of a ciphertext string offline
-node scripts/encrypt.js --decrypt "$(cat ciphertext.b64)" -p "my six secret diceware words phrase"
+# 4. Verify decryption of a ciphertext string offline (env var avoids process list exposure)
+ENCRYPT_PASSPHRASE="my six secret diceware words phrase" \
+  node scripts/encrypt.js --decrypt "$(cat ciphertext.b64)"
 ```
 
 ---

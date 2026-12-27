@@ -1,4 +1,4 @@
-import { encryptPayload, decryptPayload, createSamplePayload, normalizePassphrase, evaluatePassphraseEntropy, promptUser } from '../scripts/encrypt.js';
+import { encryptPayload, decryptPayload, createSamplePayload, normalizePassphrase, evaluatePassphraseEntropy, promptUser, injectIntoTemplate } from '../scripts/encrypt.js';
 import { generateDiceware as cliGenerateDiceware } from '../scripts/cli.js';
 import { EventEmitter } from 'node:events';
 import { webcrypto } from 'node:crypto';
@@ -57,13 +57,21 @@ function createTerminalSandbox(htmlContent, { fetchImpl } = {}) {
       remove() {},
       addEventListener() {},
       querySelector() { return createMockEl(); },
-      querySelectorAll() { return []; },
+      querySelectorAll(sel) {
+        if (sel && /^\.[a-zA-Z0-9_-]+$/.test(sel)) {
+          const cls = sel.slice(1);
+          return this.children.filter(c => (c.className || '').split(/\s+/).includes(cls));
+        }
+        return [];
+      },
       getAttribute() { return ''; },
       setAttribute() {},
       getContext() { return { clearRect() {}, fillRect() {} }; },
       getBoundingClientRect() { return {}; },
       scrollIntoView() {},
-      focus() {}
+      focus() {},
+      click() {},
+      select() {}
     };
     let _innerHTML = '';
     Object.defineProperty(el, 'innerHTML', {
@@ -104,6 +112,14 @@ function createTerminalSandbox(htmlContent, { fetchImpl } = {}) {
   };
 
   const sandboxSession = new Map();
+  const createdBlobs = [];
+  class MockBlob {
+    constructor(parts, opts = {}) {
+      this.parts = parts;
+      this.type = opts.type || '';
+      createdBlobs.push(this);
+    }
+  }
   const sandboxContext = vm.createContext({
     window: {
       crypto: webcrypto,
@@ -113,7 +129,7 @@ function createTerminalSandbox(htmlContent, { fetchImpl } = {}) {
         if (!windowListeners.has(type)) windowListeners.set(type, []);
         windowListeners.get(type).push(fn);
       },
-      URL: { createObjectURL() { return ''; }, revokeObjectURL() {} }
+      URL: { createObjectURL() { return 'blob:mock'; }, revokeObjectURL() {} }
     },
     document: sandboxDocument,
     sessionStorage: {
@@ -129,9 +145,11 @@ function createTerminalSandbox(htmlContent, { fetchImpl } = {}) {
       }
     },
     fetch: fetchImpl || (async () => { throw new Error('Unexpected fetch'); }),
+    AbortController,
+    Blob: MockBlob,
     encodeURIComponent,
     URLSearchParams,
-    URL,
+    URL: Object.assign(URL, { createObjectURL: () => 'blob:mock', revokeObjectURL: () => {} }),
     TextEncoder,
     TextDecoder,
     Uint8Array,
@@ -166,7 +184,7 @@ function createTerminalSandbox(htmlContent, { fetchImpl } = {}) {
   sandboxContext.window.document = sandboxDocument;
 
   vm.runInContext(mainScript, sandboxContext);
-  return { sandboxContext, sandboxDocument, sandboxSession, windowListeners, docListeners, clipboardWrites, alerts };
+  return { sandboxContext, sandboxDocument, sandboxSession, windowListeners, docListeners, clipboardWrites, alerts, createdBlobs };
 }
 
 async function runTests() {
@@ -183,10 +201,22 @@ async function runTests() {
   const decryptedFresh = await decryptPayload(freshB64, passphrase);
   if (decryptedFresh.metadata.canaryCode === "12345678" &&
       decryptedFresh.onePassword.email === "user@example.com" &&
-      decryptedFresh.googleBackupCodes.length === 10) {
-    console.log("✓ Test 1 Passed: Fresh payload encrypted & decrypted successfully.");
+      decryptedFresh.googleBackupCodes.length === 10 &&
+      decryptedFresh.items.length === 6) {
+    console.log("✓ Test 1 Passed: Fresh canonical sample payload encrypted & decrypted successfully.");
   } else {
-    throw new Error("Test 1 Failed: Decrypted payload does not match original.");
+    throw new Error("Test 1 Failed: Decrypted payload does not match canonical sample-payload.json.");
+  }
+
+  // Verify null payload is rejected (typeof null === 'object' guard)
+  let nullPayloadRejected = false;
+  try {
+    await encryptPayload(null, passphrase);
+  } catch (err) {
+    if (err.message.includes("non-null")) nullPayloadRejected = true;
+  }
+  if (!nullPayloadRejected) {
+    throw new Error("Test 1 Failed: encryptPayload(null, ...) should be rejected!");
   }
 
   // Test 2: Incorrect Passphrase rejection (non-tautological)
@@ -278,15 +308,33 @@ async function runTests() {
   }
   console.log("✓ Test 5 Passed: Strict zero-dependency CSP & self-contained rules verified in public/index.html.");
 
-  // Test 6: Embed CLI workflow test
-  console.log("\n[Test 6] CLI Embed Workflow Test");
+  // Test 6: Embed CLI workflow, injectIntoTemplate '$'-safety, and --decrypt env var support
+  console.log("\n[Test 6] CLI Embed Workflow & Template Injection Safety Test");
   const samplePayload = createSamplePayload(true);
   const b64 = await encryptPayload(samplePayload, passphrase);
-  const updatedHtml = html.replace(/const\s+EMBEDDED_CIPHERTEXT\s*=\s*["'][^"']*["'];/, `const EMBEDDED_CIPHERTEXT = "${b64}";`);
-  if (!updatedHtml.includes(`const EMBEDDED_CIPHERTEXT = "${b64}";`)) {
-    throw new Error("Test 6 Failed: Regex replacement failed.");
+  const updatedHtml = injectIntoTemplate(html, b64, { generatedAt: "2026-01-01T00:00:00Z", staleAfterMonths: 6 }, "sos.$&.example.com");
+  if (!updatedHtml.includes(`const EMBEDDED_CIPHERTEXT = "${b64}";`) ||
+      !updatedHtml.includes('name="recovery-dns-domain" content="sos.$&amp;.example.com"')) {
+    throw new Error("Test 6 Failed: injectIntoTemplate failed or triggered String.replace $& substitution!");
   }
-  console.log("✓ Test 6 Passed: CLI HTML embedding pattern verified.");
+  let missingPlaceholderThrew = false;
+  try {
+    injectIntoTemplate("<html><body>no placeholder</body></html>", b64);
+  } catch (err) {
+    if (err.message.includes("EMBEDDED_CIPHERTEXT")) missingPlaceholderThrew = true;
+  }
+  if (!missingPlaceholderThrew) {
+    throw new Error("Test 6 Failed: injectIntoTemplate must throw when EMBEDDED_CIPHERTEXT is missing!");
+  }
+  // Verify encrypt.js --decrypt honors ENCRYPT_PASSPHRASE env var
+  const cliDecryptOut = execFileSync(process.execPath, [path.join(REPO_ROOT, 'scripts', 'encrypt.js'), '--decrypt', b64], {
+    env: { ...process.env, ENCRYPT_PASSPHRASE: passphrase },
+    encoding: 'utf8'
+  });
+  if (!cliDecryptOut.includes('"canaryCode": "12345678"')) {
+    throw new Error("Test 6 Failed: encrypt.js --decrypt did not honor ENCRYPT_PASSPHRASE env var!");
+  }
+  console.log("✓ Test 6 Passed: Shared injectIntoTemplate ($-safe), placeholder guard, and --decrypt env var verified.");
 
   // Test 7: Staleness evaluator unit tests
   console.log("\n[Test 7] Staleness Evaluator (scripts/check-staleness.js) Test");
@@ -334,23 +382,29 @@ async function runTests() {
     throw new Error("Test 8 Failed: Real fetchPayloadFromDns failed to reassemble Cloudflare 255-byte quoted TXT chunks!");
   }
 
-  // 8b: Failover from Cloudflare failure to Google DoH unquoted response
+  // 8b: Failover from Cloudflare failure to Google DoH unquoted response + AbortSignal presence + minimal vault (<100 chars)
   let dohAttempts = 0;
+  let sawAbortSignal = false;
+  const minimalCiphertext = await encryptPayload('{"metadata":{},"items":[]}', passphrase);
+  if (minimalCiphertext.length >= 100) {
+    throw new Error(`Test 8 Setup Error: Expected minimal ciphertext < 100 chars, got ${minimalCiphertext.length}`);
+  }
   const { sandboxContext: dohFailoverCtx, sandboxDocument: dohFailoverDoc } = createTerminalSandbox(html, {
-    fetchImpl: async (url) => {
+    fetchImpl: async (url, opts) => {
       dohAttempts++;
-      if (url.includes("cloudflare-dns.com")) throw new Error("Simulated CF outage");
+      if (opts && opts.signal) sawAbortSignal = true;
+      if (url.includes("cloudflare-dns.com")) throw new Error("Simulated CF timeout/outage");
       return {
         ok: true,
-        json: async () => ({ Answer: [{ type: 16, data: longSampleB64 }] })
+        json: async () => ({ Answer: [{ type: 16, data: minimalCiphertext }] })
       };
     }
   });
   await dohFailoverCtx.fetchPayloadFromDns();
-  if (dohAttempts !== 2 || dohFailoverDoc.getElementById("ciphertext-input").value !== longSampleB64) {
-    throw new Error(`Test 8 Failed: Expected failover to Google DoH (attempts=${dohAttempts})!`);
+  if (dohAttempts !== 2 || !sawAbortSignal || dohFailoverDoc.getElementById("ciphertext-input").value !== minimalCiphertext) {
+    throw new Error(`Test 8 Failed: Expected AbortSignal + failover to Google DoH for minimal (${minimalCiphertext.length}-char) vault (attempts=${dohAttempts}, signal=${sawAbortSignal})!`);
   }
-  console.log("✓ Test 8 Passed: Real fetchPayloadFromDns accurately handles 255-byte quoted chunks and CF→Google failover.");
+  console.log("✓ Test 8 Passed: Real fetchPayloadFromDns handles 255-byte chunks, AbortSignal timeout failover, and minimal <100-char vaults.");
 
   // Test 9: Configurable Recovery DNS Domain check
   console.log("\n[Test 9] Configurable Recovery DNS Domain Verification");
@@ -487,8 +541,14 @@ async function runTests() {
     clipboardWrites: secClipWrites
   } = createTerminalSandbox(html);
 
-  // 12a: Copying a secret then immediately firing pagehide (within 45s window) must scrub clipboard
-  await secCtx.copyValue(null, "TOP-SECRET-KEY");
+  // 12a: Copying a secret twice preserves original button label (no double-click corruption) and pagehide scrubs clipboard
+  const copyBtnMock = secDoc.createElement("button");
+  copyBtnMock.textContent = "Copy";
+  await secCtx.copyValue(copyBtnMock, "TOP-SECRET-KEY");
+  await secCtx.copyValue(copyBtnMock, "TOP-SECRET-KEY");
+  if (copyBtnMock.dataset.originalLabel !== "Copy") {
+    throw new Error(`Test 12 Failed: Double-clicking Copy corrupted originalLabel to '${copyBtnMock.dataset.originalLabel}'!`);
+  }
   for (const fn of (secWinListeners.get("pagehide") || [])) fn();
   await new Promise(r => setTimeout(r, 0));
   if (secClipWrites[0] !== "TOP-SECRET-KEY" || secClipWrites[secClipWrites.length - 1] !== " ") {
@@ -690,18 +750,32 @@ async function runTests() {
   console.log("✓ Test 15 Passed: Multi-channel webhook dispatch (incl. ntfy.sh ByteString header validation) and CI workflow verified.");
 
 
-  // Test 16: Live TOTP Generation Validation (executing real public/index.html generateTOTP)
+  // Test 16: Live TOTP Generation Validation (executing real public/index.html generateTOTP & base32ToBuffer)
   console.log("\n[Test 16] Live TOTP Generation Validation (Real Terminal Code)");
   const { sandboxContext: totpCtx } = createTerminalSandbox(html);
   const testSecret = "JBSWY3DPEHPK3PXP";
+  const formattedSecret = "JBSW-Y3DP EHPK 3PXP";
   const testEpoch = 1700000000000;
   const expectedCode = "324550";
-  const generatedCode = await totpCtx.generateTOTP(testSecret, testEpoch);
-
-  if (generatedCode !== expectedCode) {
-    throw new Error(`Test 16 Failed: Expected TOTP ${expectedCode}, got ${generatedCode}`);
+  const rawBuf = totpCtx.base32ToBuffer(formattedSecret);
+  if (rawBuf.length !== 10) {
+    throw new Error(`Test 16 Failed: base32ToBuffer over-allocated trailing bytes on spaced/hyphenated secret (got ${rawBuf.length}, expected 10)`);
   }
-  console.log("✓ Test 16 Passed: Real public/index.html generateTOTP matches RFC 6238 vector.");
+  const generatedCode = await totpCtx.generateTOTP(testSecret, testEpoch);
+  const generatedFormatted = await totpCtx.generateTOTP(formattedSecret, testEpoch);
+  if (generatedCode !== expectedCode || generatedFormatted !== expectedCode) {
+    throw new Error(`Test 16 Failed: Expected TOTP ${expectedCode}, got ${generatedCode} / ${generatedFormatted}`);
+  }
+  let emptyBase32Threw = false;
+  try {
+    totpCtx.base32ToBuffer("   ---   ");
+  } catch (err) {
+    emptyBase32Threw = true;
+  }
+  if (!emptyBase32Threw) {
+    throw new Error("Test 16 Failed: base32ToBuffer must throw on empty/invalid Base32 secret!");
+  }
+  console.log("✓ Test 16 Passed: Real public/index.html base32ToBuffer & generateTOTP handle clean, spaced/hyphenated, and invalid secrets.");
 
   // Test 17: Offline Vault Builder (tools/builder.html) verification
   console.log("\n[Test 17] Offline Vault Builder (tools/builder.html) Security & Parity Check");
@@ -731,9 +805,15 @@ async function runTests() {
   }
 
   // Execute Builder's script helpers inside a VM sandbox to verify syntax, crypto/template parity, backup code parsing, and import preservation
-  const { sandboxContext: builderCtx, sandboxDocument: builderDoc, alerts: builderAlerts } = createTerminalSandbox(builderHtml);
+  const { sandboxContext: builderCtx, sandboxDocument: builderDoc, alerts: builderAlerts, createdBlobs: builderBlobs } = createTerminalSandbox(builderHtml);
+  if (!fs.existsSync(path.join(REPO_ROOT, 'templates', 'builder.template.html'))) {
+    throw new Error("Test 17 Failed: templates/builder.template.html missing!");
+  }
   if (builderCtx.normalizePassphrase("  correct   horse  battery staple  zebra  guitar ") !== "correct horse battery staple zebra guitar") {
     throw new Error("Test 17 Failed: builder.html normalizePassphrase corrupted passphrase (template literal escaping bug)!");
+  }
+  if (builderCtx.evaluatePassphraseEntropy("correct horse battery staple zebra guitar").strength !== 'strong') {
+    throw new Error("Test 17 Failed: builder.html evaluatePassphraseEntropy must rate 6-word Diceware phrase as 'strong'!");
   }
   // Verify rejection-sampling secureRandomInt & unbiased generateDiceware
   for (let i = 0; i < 100; i++) {
@@ -752,6 +832,22 @@ async function runTests() {
   if (!/^\d{8}$/.test(builderDoc.getElementById('canary-code').value)) {
     throw new Error(`Test 17 Failed: builder.html loadSampleData(true) should generate an 8-digit random canary, got '${builderDoc.getElementById('canary-code').value}'`);
   }
+  // Verify stale-months clamping (negative -> 6, >60 -> 60)
+  builderDoc.getElementById('stale-months').value = '-5';
+  if (builderCtx.buildVaultPayload([]).metadata.staleAfterMonths !== 6) {
+    throw new Error("Test 17 Failed: buildVaultPayload did not reject/clamp negative staleAfterMonths!");
+  }
+  builderDoc.getElementById('stale-months').value = '120';
+  if (builderCtx.buildVaultPayload([]).metadata.staleAfterMonths !== 60) {
+    throw new Error("Test 17 Failed: buildVaultPayload did not cap staleAfterMonths at 60!");
+  }
+  builderDoc.getElementById('stale-months').value = '6';
+  // Verify triggerDownload uses application/json MIME for .json files
+  builderBlobs.length = 0;
+  builderCtx.triggerDownload('payload.json', '{"ok":true}');
+  if (!builderBlobs[0] || builderBlobs[0].type !== 'application/json') {
+    throw new Error(`Test 17 Failed: triggerDownload('payload.json') used wrong MIME type: ${builderBlobs[0]?.type}`);
+  }
   // Verify handleBuildVault blocks encrypting with the public example passphrase
   builderDoc.getElementById('passphrase').value = 'correct horse battery staple zebra guitar';
   builderAlerts.length = 0;
@@ -759,15 +855,24 @@ async function runTests() {
   if (!builderAlerts.some(a => a.includes('public example passphrase'))) {
     throw new Error(`Test 17 Failed: handleBuildVault did not block the public example passphrase! Alerts: ${JSON.stringify(builderAlerts)}`);
   }
+  // Verify handleBuildVault rejects invalid recovery-domain
+  builderDoc.getElementById('passphrase').value = 'abacus abdomen abdominal abide abiding ability';
+  builderDoc.getElementById('recovery-domain').value = 'https://bad.example.com/';
+  builderAlerts.length = 0;
+  await builderCtx.handleBuildVault();
+  if (!builderAlerts.some(a => a.includes('Invalid Recovery DNS Subdomain'))) {
+    throw new Error(`Test 17 Failed: handleBuildVault did not reject invalid recovery domain! Alerts: ${JSON.stringify(builderAlerts)}`);
+  }
+  builderDoc.getElementById('recovery-domain').value = 'recovery.yourdomain.com';
   const builderCiphertext = await builderCtx.encryptPayload(samplePayload, passphrase);
   const crossDecrypted = await decryptPayload(builderCiphertext, passphrase);
   if (crossDecrypted.metadata.canaryCode !== samplePayload.metadata.canaryCode) {
     throw new Error("Test 17 Failed: builder.html encryptPayload is not cross-compatible with decryptPayload!");
   }
-  const injectedBuilderHtml = builderCtx.injectIntoTemplate(html, builderCiphertext, samplePayload.metadata, "sos.example.com");
+  const injectedBuilderHtml = builderCtx.injectIntoTemplate(html, builderCiphertext, samplePayload.metadata, "sos.$&.example.com");
   if (!injectedBuilderHtml.includes(`const EMBEDDED_CIPHERTEXT = "${builderCiphertext}";`) ||
-      !injectedBuilderHtml.includes('name="recovery-dns-domain" content="sos.example.com"')) {
-    throw new Error("Test 17 Failed: builder.html injectIntoTemplate failed to inject ciphertext or domain!");
+      !injectedBuilderHtml.includes('name="recovery-dns-domain" content="sos.$&amp;.example.com"')) {
+    throw new Error("Test 17 Failed: builder.html injectIntoTemplate failed or triggered $& substitution!");
   }
   const googleSpaced = builderCtx.parseBackupCodes("1. 2345 6789\n2. 3456 7890\n3. 4567 8901   4. 5678 9012");
   if (googleSpaced.join(",") !== "23456789,34567890,45678901,56789012") {
@@ -785,10 +890,11 @@ async function runTests() {
   if (!customSvcHtml.includes('value="Proton Mail" selected')) {
     throw new Error(`Test 17 Failed: buildServiceOptions clobbered custom service name: ${customSvcHtml}`);
   }
-  // Verify addCard() normalizes legacy 'totp' -> 'totp_group', preserves unknown types as 'key_value', and keeps custom service names
+  // Verify addCard() normalizes legacy 'totp' -> 'totp_group', preserves unknown types as 'key_value', keeps custom service names, and deduplicates IDs
   const totpCardEl = builderCtx.addCard('totp', { id: 'legacy-totp', title: 'Legacy TOTP', service: 'GitHub', seed: 'JBSWY3DPEHPK3PXP' });
-  if (totpCardEl.dataset.type !== 'totp_group') {
-    throw new Error(`Test 17 Failed: addCard('totp') expected dataset.type 'totp_group', got '${totpCardEl.dataset.type}'`);
+  const totpCardDup = builderCtx.addCard('totp', { id: 'legacy-totp', title: 'Duplicate TOTP', service: 'GitHub', seed: 'JBSWY3DPEHPK3PXP' });
+  if (totpCardEl.dataset.type !== 'totp_group' || totpCardDup.dataset.id !== 'legacy-totp-2') {
+    throw new Error(`Test 17 Failed: addCard('totp') normalization or duplicate ID deduplication failed (type=${totpCardEl.dataset.type}, dupId=${totpCardDup.dataset.id})`);
   }
   const unknownCardEl = builderCtx.addCard('custom_future_type', { id: 'future-1', title: 'Future Card', apiKey: 'secret-123' });
   if (unknownCardEl.dataset.type !== 'key_value') {
@@ -990,7 +1096,10 @@ async function runTests() {
   }
 
   // Execute public/index.html normalizeVaultPayload() and renderVault() in a sandboxed VM across all 6 card types
-  const { sandboxContext, sandboxDocument } = createTerminalSandbox(publicIndexHtml);
+  if (publicIndexHtml.includes('function renderOnePassword') || publicIndexHtml.includes('usedCodeIndices')) {
+    throw new Error("Test 19 Failed: public/index.html still contains dead legacy stubs!");
+  }
+  const { sandboxContext, sandboxDocument, sandboxSession } = createTerminalSandbox(publicIndexHtml);
 
   const legacySample = {
     metadata: { canaryCode: "11223344" },
@@ -1021,6 +1130,23 @@ async function runTests() {
   sandboxContext.renderVault({ ...decryptedModular, metadata: { generatedAt: "invalid-date", canaryCode: "99887766" } });
   if (sandboxDocument.getElementById('vault-cards-container').children.length !== 6) {
     throw new Error("Test 19 Failed: renderVault failed to render cards when metadata.generatedAt was invalid!");
+  }
+  // Test duplicate cardId deduplication + out-of-bounds sessionStorage index clamping + numeric backup code coercion
+  sandboxSession.set('recovery_used_codes_77777777_dup-codes', JSON.stringify([0, 99, -1, 'bad']));
+  sandboxContext.renderVault({
+    metadata: { generatedAt: new Date().toISOString(), canaryCode: '77777777' },
+    items: [
+      { id: 'dup-codes', type: 'backup_codes', title: 'Codes 1', codes: [12345678, '87654321'] },
+      { id: 'dup-codes', type: 'backup_codes', title: 'Codes 2', codes: ['11112222'] }
+    ]
+  });
+  const dupChildren = sandboxDocument.getElementById('vault-cards-container').children;
+  if (dupChildren.length !== 2 || dupChildren[0].id !== 'card-dup-codes' || dupChildren[1].id !== 'card-dup-codes-2') {
+    throw new Error(`Test 19 Failed: Duplicate card IDs were not deduplicated: ${dupChildren.map(c => c.id).join(', ')}`);
+  }
+  sandboxContext.updateCardTrackerCounts('dup-codes', ['12345678', '87654321']);
+  if (String(sandboxDocument.getElementById('rem-count-dup-codes').textContent) !== '1') {
+    throw new Error(`Test 19 Failed: Out-of-bounds sessionStorage indices were not clamped (rem-count=${sandboxDocument.getElementById('rem-count-dup-codes').textContent})`);
   }
   // Test legacy payload rendering and lockVault
   sandboxContext.renderVault(legacySample);

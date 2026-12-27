@@ -14,7 +14,11 @@ import { subtle, getRandomValues } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const SAMPLE_TEMPLATE_PATH = path.resolve(__dirname, '..', 'templates', 'sample-payload.json');
 
 const PBKDF2_ITERATIONS = 600000;
 const SALT_BYTES = 16;
@@ -33,6 +37,66 @@ export function escapeHtmlAttr(str) {
     .replace(/'/g, '&#039;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+}
+
+/**
+ * Validates standard FQDN hostname syntax (RFC 1123).
+ * @param {string} d
+ * @returns {boolean}
+ */
+export function isValidDomain(d) {
+  if (!d || typeof d !== 'string' || d.length > 253) return false;
+  return /^(?!:\/\/)([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/.test(d.trim());
+}
+
+/**
+ * Injects ciphertext, metadata, and optional recovery DNS domain into a recovery terminal HTML template.
+ * Uses callback replacers to avoid String.prototype.replace '$' pattern corruption.
+ * @param {string} templateHtml
+ * @param {string} ciphertextB64
+ * @param {object} [metadata]
+ * @param {string|null} [domain]
+ * @returns {string}
+ */
+export function injectIntoTemplate(templateHtml, ciphertextB64, metadata = {}, domain = null) {
+  let html = templateHtml;
+  const placeholderRegex = /const\s+EMBEDDED_CIPHERTEXT\s*=\s*["'][^"']*["'];/;
+  if (!placeholderRegex.test(html)) {
+    throw new Error('Template is missing "const EMBEDDED_CIPHERTEXT = ...;" placeholder.');
+  }
+  html = html.replace(placeholderRegex, () => `const EMBEDDED_CIPHERTEXT = "${ciphertextB64}";`);
+
+  if (metadata && metadata.generatedAt) {
+    const genMetaRegex = /<meta\s+name=["']vault-generated-at["']\s+content=["'][^"']*["']\s*\/?>/i;
+    if (genMetaRegex.test(html)) {
+      html = html.replace(
+        genMetaRegex,
+        () => `<meta name="vault-generated-at" content="${escapeHtmlAttr(metadata.generatedAt)}">`
+      );
+    }
+  }
+
+  if (metadata && metadata.staleAfterMonths !== undefined) {
+    const staleMetaRegex = /<meta\s+name=["']vault-stale-after-months["']\s+content=["'][^"']*["']\s*\/?>/i;
+    if (staleMetaRegex.test(html)) {
+      html = html.replace(
+        staleMetaRegex,
+        () => `<meta name="vault-stale-after-months" content="${escapeHtmlAttr(metadata.staleAfterMonths)}">`
+      );
+    }
+  }
+
+  if (domain && typeof domain === 'string' && domain.trim().length > 0) {
+    const domainMetaRegex = /<meta\s+name=["']recovery-dns-domain["']\s+content=["'][^"']*["']\s*\/?>/i;
+    if (domainMetaRegex.test(html)) {
+      html = html.replace(
+        domainMetaRegex,
+        () => `<meta name="recovery-dns-domain" content="${escapeHtmlAttr(domain.trim())}">`
+      );
+    }
+  }
+
+  return html;
 }
 
 /**
@@ -155,14 +219,17 @@ export async function encryptPayload(payload, passphrase, options = {}) {
   }
 
   let jsonString;
-  if (typeof payload === 'object') {
+  if (payload !== null && typeof payload === 'object') {
     jsonString = JSON.stringify(payload, null, 2);
   } else if (typeof payload === 'string') {
     // Validate JSON format
-    JSON.parse(payload);
+    const parsed = JSON.parse(payload);
+    if (parsed === null || typeof parsed !== 'object') {
+      throw new Error('Payload JSON must represent an object.');
+    }
     jsonString = payload;
   } else {
-    throw new Error('Payload must be a JSON string or object.');
+    throw new Error('Payload must be a non-null JSON string or object.');
   }
 
   const salt = getRandomValues(new Uint8Array(SALT_BYTES));
@@ -228,91 +295,20 @@ export async function decryptPayload(base64Ciphertext, passphrase) {
 }
 
 /**
- * Creates a sample payload object matching SPEC.md
+ * Creates a sample payload object matching SPEC.md using templates/sample-payload.json as single source of truth.
  */
 export function createSamplePayload(isFresh = true) {
   const now = new Date();
-  let generatedAt;
-  if (isFresh) {
-    // Generated 5 days ago
-    const fiveDaysAgo = new Date(now.getTime() - 5 * 24 * 60 * 60 * 1000);
-    generatedAt = fiveDaysAgo.toISOString();
-  } else {
-    // Generated 7 months ago (stale)
-    const sevenMonthsAgo = new Date(now.getTime() - 210 * 24 * 60 * 60 * 1000);
-    generatedAt = sevenMonthsAgo.toISOString();
-  }
+  const offsetDays = isFresh ? 5 : 210;
+  const generatedAt = new Date(now.getTime() - offsetDays * 24 * 60 * 60 * 1000).toISOString();
 
-  return {
-    metadata: {
-      generatedAt: generatedAt,
-      staleAfterMonths: 6,
-      canaryCode: "12345678"
-    },
-    items: [
-      {
-        id: "pm-1",
-        type: "password_manager",
-        title: "Root of Trust: 1Password",
-        service: "1Password",
-        email: "user@example.com",
-        secretKey: "A3-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX",
-        hint: "Personal Emergency Vault",
-        instructions: "1. Go to https://my.1password.com in a clean browser tab.\n2. Paste email and secret key.\n3. Enter memorized master password."
-      },
-      {
-        id: "codes-google",
-        type: "backup_codes",
-        title: "Google 2SV Backup Codes",
-        service: "Google",
-        codes: [
-          "23456789",
-          "34567890",
-          "45678901",
-          "56789012",
-          "67890123",
-          "78901234",
-          "89012345",
-          "90123456",
-          "01234567",
-          "12345670"
-        ]
-      },
-      {
-        id: "totp-1",
-        type: "totp_group",
-        title: "Live Authenticator (TOTP)",
-        seeds: {
-          "Google": "JBSWY3DPEHPK3PXP",
-          "GitHub": "KVKFKRCPI5UHIZKS"
-        }
-      },
-      {
-        id: "notes-1",
-        type: "notes",
-        title: "Emergency Instructions & Contacts",
-        content: "Emergency contact: Alice (+1-555-0199). Recovery protocol: Recover primary email first using backup codes, then sign in to password manager."
-      }
-    ],
-    onePassword: {
-      email: "user@example.com",
-      secretKey: "A3-XXXXXX-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX",
-      accountKeyHint: "Personal Emergency Vault"
-    },
-    googleBackupCodes: [
-      "23456789",
-      "34567890",
-      "45678901",
-      "56789012",
-      "67890123",
-      "78901234",
-      "89012345",
-      "90123456",
-      "01234567",
-      "12345670"
-    ],
-    notes: "Emergency contact: Alice (+1-555-0199). Recovery protocol: Recover primary email first using backup codes, then sign in to password manager."
-  };
+  const template = JSON.parse(fs.readFileSync(SAMPLE_TEMPLATE_PATH, 'utf8'));
+  template.metadata = template.metadata || {};
+  template.metadata.generatedAt = generatedAt;
+  if (template.metadata.staleAfterMonths === undefined) {
+    template.metadata.staleAfterMonths = 6;
+  }
+  return template;
 }
 
 /**
@@ -406,6 +402,17 @@ Examples:
 `);
 }
 
+function getFlagValue(args, flags, { optional = false } = {}) {
+  const idx = args.findIndex(a => flags.includes(a));
+  if (idx === -1) return { present: false, value: null };
+  const next = args[idx + 1];
+  if (next === undefined || next.startsWith('-')) {
+    if (optional) return { present: true, value: null };
+    throw new Error(`Missing required value for ${args[idx]}`);
+  }
+  return { present: true, value: next };
+}
+
 async function main() {
   const args = process.argv.slice(2);
 
@@ -417,9 +424,9 @@ async function main() {
   const allowLowEntropy = args.includes('--allow-low-entropy');
 
   // Handle sample generation
-  const sampleIdx = args.findIndex(a => a === '--sample');
-  if (sampleIdx !== -1) {
-    const type = args[sampleIdx + 1] === 'stale' ? 'stale' : 'fresh';
+  const sampleFlag = getFlagValue(args, ['--sample'], { optional: true });
+  if (sampleFlag.present) {
+    const type = sampleFlag.value === 'stale' ? 'stale' : 'fresh';
     const sample = createSamplePayload(type === 'fresh');
     const targetDir = fs.existsSync(path.resolve(process.cwd(), 'templates'))
       ? path.resolve(process.cwd(), 'templates')
@@ -431,15 +438,14 @@ async function main() {
   }
 
   // Handle Decryption check
-  const decryptIdx = args.findIndex(a => a === '--decrypt');
-  if (decryptIdx !== -1) {
-    const b64 = args[decryptIdx + 1];
-    if (!b64) {
-      console.error('Error: Missing base64 ciphertext after --decrypt');
-      process.exit(1);
+  const decryptFlag = getFlagValue(args, ['--decrypt']);
+  if (decryptFlag.present) {
+    const b64 = decryptFlag.value;
+    const passFlag = getFlagValue(args, ['-p', '--passphrase']);
+    let pass = process.env.ENCRYPT_PASSPHRASE || passFlag.value;
+    if (passFlag.present && !process.env.ENCRYPT_PASSPHRASE) {
+      console.warn('Warning: Passphrase passed via CLI argument is visible in process list. Consider using ENCRYPT_PASSPHRASE env var.');
     }
-    const pIdx = args.findIndex(a => a === '-p' || a === '--passphrase');
-    let pass = pIdx !== -1 ? args[pIdx + 1] : null;
     if (!pass) {
       pass = await promptUser('Enter passphrase: ', true);
     }
@@ -454,11 +460,8 @@ async function main() {
   }
 
   // Handle Encryption
-  let inputPath = null;
-  const inputIdx = args.findIndex(a => a === '-i' || a === '--input');
-  if (inputIdx !== -1) {
-    inputPath = args[inputIdx + 1];
-  }
+  const inputFlag = getFlagValue(args, ['-i', '--input']);
+  let inputPath = inputFlag.value;
 
   let payloadContent = null;
   if (inputPath) {
@@ -495,15 +498,20 @@ async function main() {
     process.exit(1);
   }
 
+  if (parsedPayload === null || typeof parsedPayload !== 'object') {
+    console.error('Error: Payload JSON must be an object.');
+    process.exit(1);
+  }
+
   // Validate recommended fields
   if (!parsedPayload.items && (!parsedPayload.onePassword || !parsedPayload.googleBackupCodes)) {
     console.warn('Warning: Payload missing recommended fields (items or legacy onePassword/googleBackupCodes).');
   }
 
   // Passphrase: prefer env var (avoids exposure in process list), then -p flag, then interactive prompt
-  const pIdx = args.findIndex(a => a === '-p' || a === '--passphrase');
-  let pass = process.env.ENCRYPT_PASSPHRASE || (pIdx !== -1 ? args[pIdx + 1] : null);
-  if (pass && pIdx !== -1 && !process.env.ENCRYPT_PASSPHRASE) {
+  const passFlag = getFlagValue(args, ['-p', '--passphrase']);
+  let pass = process.env.ENCRYPT_PASSPHRASE || passFlag.value;
+  if (pass && passFlag.present && !process.env.ENCRYPT_PASSPHRASE) {
     console.warn('Warning: Passphrase passed via CLI argument is visible in process list. Consider using ENCRYPT_PASSPHRASE env var.');
   }
   if (!pass) {
@@ -537,9 +545,9 @@ async function main() {
   console.log(`✓ Encryption complete in ${duration}ms (${ciphertextB64.length} base64 chars).`);
 
   // Handle Embed into HTML
-  const embedIdx = args.findIndex(a => a === '--embed-html');
-  if (embedIdx !== -1) {
-    let targetHtml = args[embedIdx + 1];
+  const embedFlag = getFlagValue(args, ['--embed-html'], { optional: true });
+  if (embedFlag.present) {
+    let targetHtml = embedFlag.value;
     if (!targetHtml) {
       targetHtml = fs.existsSync(path.resolve(process.cwd(), 'public/index.html'))
         ? 'public/index.html'
@@ -550,73 +558,40 @@ async function main() {
       console.error(`Error: Target HTML file not found: ${htmlPath}`);
       process.exit(1);
     }
-    let htmlContent = fs.readFileSync(htmlPath, 'utf8');
-    const placeholderRegex = /const\s+EMBEDDED_CIPHERTEXT\s*=\s*["'][^"']*["'];/;
-    if (placeholderRegex.test(htmlContent)) {
-      htmlContent = htmlContent.replace(
-        placeholderRegex,
-        `const EMBEDDED_CIPHERTEXT = "${ciphertextB64}";`
-      );
-
-      // Update metadata meta tags if present in parsed payload
-      if (parsedPayload.metadata) {
-        if (parsedPayload.metadata.generatedAt) {
-          const genMetaRegex = /<meta\s+name=["']vault-generated-at["']\s+content=["'][^"']*["']\s*\/?>/i;
-          if (genMetaRegex.test(htmlContent)) {
-            htmlContent = htmlContent.replace(
-              genMetaRegex,
-              `<meta name="vault-generated-at" content="${escapeHtmlAttr(parsedPayload.metadata.generatedAt)}">`
-            );
-          }
-        }
-        if (parsedPayload.metadata.staleAfterMonths !== undefined) {
-          const staleMetaRegex = /<meta\s+name=["']vault-stale-after-months["']\s+content=["'][^"']*["']\s*\/?>/i;
-          if (staleMetaRegex.test(htmlContent)) {
-            htmlContent = htmlContent.replace(
-              staleMetaRegex,
-              `<meta name="vault-stale-after-months" content="${escapeHtmlAttr(parsedPayload.metadata.staleAfterMonths)}">`
-            );
-          }
-        }
-      }
-
-      // Handle optional recovery DNS domain update
-      const domainIdx = args.findIndex(a => a === '-d' || a === '--domain');
-      const targetDomain = domainIdx !== -1 ? args[domainIdx + 1] : process.env.RECOVERY_DOMAIN;
-      if (targetDomain) {
-        const domainMetaRegex = /<meta\s+name=["']recovery-dns-domain["']\s+content=["'][^"']*["']\s*\/?>/i;
-        if (domainMetaRegex.test(htmlContent)) {
-          htmlContent = htmlContent.replace(
-            domainMetaRegex,
-            `<meta name="recovery-dns-domain" content="${escapeHtmlAttr(targetDomain.trim())}">`
-          );
-        }
-      }
-
-      fs.writeFileSync(htmlPath, htmlContent, 'utf8');
-      console.log(`✓ Injected encrypted payload and metadata into ${htmlPath}`);
-    } else {
-      console.warn(`Warning: Could not find 'const EMBEDDED_CIPHERTEXT = "...";' in ${htmlPath}`);
-    }
+    const domainFlag = getFlagValue(args, ['-d', '--domain']);
+    const targetDomain = domainFlag.value || process.env.RECOVERY_DOMAIN || null;
+    const htmlContent = fs.readFileSync(htmlPath, 'utf8');
+    const updatedHtml = injectIntoTemplate(htmlContent, ciphertextB64, parsedPayload.metadata, targetDomain);
+    fs.writeFileSync(htmlPath, updatedHtml, 'utf8');
+    console.log(`✓ Injected encrypted payload and metadata into ${htmlPath}`);
   }
 
   // Handle file output
-  const outIdx = args.findIndex(a => a === '-o' || a === '--output');
-  if (outIdx !== -1) {
-    const outPath = path.resolve(process.cwd(), args[outIdx + 1]);
+  const outFlag = getFlagValue(args, ['-o', '--output']);
+  if (outFlag.present) {
+    const outPath = path.resolve(process.cwd(), outFlag.value);
     fs.writeFileSync(outPath, ciphertextB64, 'utf8');
     console.log(`✓ Base64 ciphertext written to: ${outPath}`);
-  } else if (embedIdx === -1) {
+  } else if (!embedFlag.present) {
     console.log('\n--- BASE64 ENCRYPTED PAYLOAD ---');
     console.log(ciphertextB64);
     console.log('--------------------------------\n');
   }
 }
 
+function isDirectRun(metaUrl) {
+  if (!process.argv[1]) return false;
+  try {
+    return metaUrl === pathToFileURL(fs.realpathSync(process.argv[1])).href;
+  } catch {
+    return metaUrl === pathToFileURL(path.resolve(process.argv[1])).href;
+  }
+}
+
 // Only run CLI when invoked directly
-if (process.argv[1] && import.meta.url === new URL(process.argv[1], 'file://').href) {
+if (isDirectRun(import.meta.url)) {
   main().catch((err) => {
-    console.error('Fatal error:', err);
+    console.error('Fatal error:', err.message || err);
     process.exit(1);
   });
 }
