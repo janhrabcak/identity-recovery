@@ -13,28 +13,49 @@ name: Recovery Vault Staleness Monitor
       - 'scripts/check-staleness.js'
       - '.github/workflows/staleness-check.yml'
 
-permissions:
-  contents: read
-  issues: write
+permissions: {}
+
+concurrency:
+  group: staleness-monitor
+  cancel-in-progress: false
 
 jobs:
   check-staleness:
     name: Evaluate Vault Freshness and Manage Alerts
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
       - name: Run Staleness Check & Update Issues
+        id: staleness
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           STALENESS_WEBHOOK_URL: ${{ secrets.STALENESS_WEBHOOK_URL }}
         run: node scripts/check-staleness.js --manage-issue --notify-webhook
+
+      - name: Publish Step Summary
+        if: always()
+        run: |
+          {
+            echo "### Vault Freshness Monitor"
+            echo "| Metric | Value |"
+            echo "|---|---|"
+            echo "| **Status** | \`${{ steps.staleness.outputs.status || 'UNKNOWN' }}\` |"
+            echo "| **Generated At** | \`${{ steps.staleness.outputs.generated_at || 'unknown' }}\` |"
+            echo "| **Expiration Date** | \`${{ steps.staleness.outputs.expire_date || 'unknown' }}\` |"
+            echo "| **Days Remaining** | \`${{ steps.staleness.outputs.days_remaining || '0' }}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"

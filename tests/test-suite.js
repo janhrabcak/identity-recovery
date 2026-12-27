@@ -1230,10 +1230,25 @@ async function runTests() {
     }
   }
 
-  // 6. CI build-freshness gate verification
+  // 6. CI/CD hardening gate verification (SHA-pinned actions, build-freshness, macOS portability, E2E, Dependabot)
   const ciYml = fs.readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
-  if (!ciYml.includes('git diff --exit-code tools/builder.html')) {
-    throw new Error("Test 20 Failed: .github/workflows/ci.yml missing builder build-freshness check!");
+  const staleYml = fs.readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'staleness-check.yml'), 'utf8');
+  if (!ciYml.includes('git diff --exit-code tools/builder.html') ||
+      !ciYml.includes('ci-security-check.js') ||
+      !ciYml.includes('shellcheck') ||
+      !ciYml.includes('macos-latest') ||
+      !ciYml.includes('e2e-browser.mjs') ||
+      !ciYml.includes('persist-credentials: false') ||
+      !ciYml.includes('timeout-minutes:')) {
+    throw new Error("Test 20 Failed: .github/workflows/ci.yml missing required CI hardening steps!");
+  }
+  for (const [wfName, wfBody] of [['ci.yml', ciYml], ['staleness-check.yml', staleYml]]) {
+    if (/uses:\s+[^@\n]+@v\d+/i.test(wfBody)) {
+      throw new Error(`Test 20 Failed: .github/workflows/${wfName} contains unpinned @vN GitHub Action tag!`);
+    }
+  }
+  if (!fs.existsSync(path.join(REPO_ROOT, '.github', 'dependabot.yml'))) {
+    throw new Error("Test 20 Failed: .github/dependabot.yml missing!");
   }
 
   console.log("✓ Test 20 Passed: Decoupled domain architecture, edge security configuration, and standalone builder verified.");

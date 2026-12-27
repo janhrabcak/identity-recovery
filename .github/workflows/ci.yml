@@ -10,22 +10,29 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: Test Suite (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     strategy:
       fail-fast: false
       matrix:
-        node-version: [18, 20, 22]
+        node-version: [20, 22]
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ matrix.node-version }}
 
@@ -34,8 +41,65 @@ jobs:
           npm run build
           git diff --exit-code tools/builder.html
 
+      - name: Run Clean-Template & Secret Hygiene Checks
+        run: node tests/ci-security-check.js
+
+      - name: Run ShellCheck on Deployment Script
+        run: shellcheck -S warning scripts/deploy.sh
+
       - name: Run Cryptographic & Integrity Test Suite
         run: npm test
 
       - name: Validate Staleness Evaluator
         run: node scripts/check-staleness.js --json
+
+  macos-shell-portability:
+    name: macOS Bash 3.2 & BSD Compatibility
+    runs-on: macos-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Verify Bash 3.2 & BSD Portability via Test Suite
+        run: |
+          bash --version
+          bash -n scripts/deploy.sh
+          npm test
+
+  e2e-browser:
+    name: Real-Browser E2E (Chromium + Strict CSP)
+    runs-on: ubuntu-latest
+    needs: [test]
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Install Pinned Playwright in Isolated Temp Directory
+        run: |
+          mkdir -p /tmp/pw-e2e
+          npm --prefix /tmp/pw-e2e init -y >/dev/null
+          npm --prefix /tmp/pw-e2e install playwright@1.66.1
+          /tmp/pw-e2e/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Run End-to-End Studio → Terminal Browser Test
+        env:
+          PLAYWRIGHT_DIR: /tmp/pw-e2e
+        run: node tests/e2e-browser.mjs
