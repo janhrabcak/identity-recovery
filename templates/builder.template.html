@@ -4,38 +4,40 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none';">
+  <meta name="theme-color" content="#050505">
   <title>Cold-Start Recovery Vault Builder | Studio Workspace</title>
   <style>
     :root {
-      --bg-base: #080c14;
-      --bg-sidebar: #0e1526;
-      --bg-surface: #121c32;
-      --bg-surface-elevated: #172440;
-      --bg-surface-subtle: #1e293b;
-      --border-subtle: #1e293d;
-      --border-card: #22314e;
-      --border-focus: #10b981;
-      --border-accent: #38bdf8;
+      --bg-base: #050505;
+      --bg-sidebar: #0a0a0b;
+      --bg-surface: #0c0c0d;
+      --bg-surface-elevated: #141416;
+      --bg-surface-subtle: #1c1c1f;
+      --border-subtle: rgba(255, 255, 255, 0.10);
+      --border-card: rgba(255, 255, 255, 0.10);
+      --border-hover: rgba(255, 255, 255, 0.24);
+      --border-focus: rgba(255, 255, 255, 0.45);
+      --border-accent: rgba(255, 255, 255, 0.32);
       
-      --text-primary: #f8fafc;
-      --text-secondary: #94a3b8;
-      --text-muted: #64748b;
+      --text-primary: #ffffff;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
       
       --accent-primary: #10b981;
       --accent-primary-hover: #059669;
-      --accent-cyan: #06b6d4;
-      --accent-blue: #38bdf8;
+      --accent-cyan: #e4e4e7;
+      --accent-blue: #ffffff;
 
-      --status-green-bg: rgba(16, 185, 129, 0.15);
-      --status-green-border: rgba(16, 185, 129, 0.4);
-      --status-green-text: #34d399;
+      --status-green-bg: rgba(16, 185, 129, 0.12);
+      --status-green-border: rgba(16, 185, 129, 0.35);
+      --status-green-text: #10b981;
 
-      --status-amber-bg: rgba(245, 158, 11, 0.15);
-      --status-amber-border: rgba(245, 158, 11, 0.4);
+      --status-amber-bg: rgba(245, 158, 11, 0.12);
+      --status-amber-border: rgba(245, 158, 11, 0.35);
       --status-amber-text: #fbbf24;
 
-      --status-red-bg: rgba(239, 68, 68, 0.15);
-      --status-red-border: rgba(239, 68, 68, 0.4);
+      --status-red-bg: rgba(239, 68, 68, 0.12);
+      --status-red-border: rgba(239, 68, 68, 0.38);
       --status-red-text: #f87171;
 
       --radius-sm: 6px;
@@ -96,15 +98,16 @@
     }
 
     .brand-tag {
-      font-size: 0.7rem;
+      font-size: 0.68rem;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      background: rgba(16, 185, 129, 0.15);
-      color: var(--accent-primary);
-      border: 1px solid var(--status-green-border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
       padding: 2px 8px;
       border-radius: 9999px;
-      font-weight: 700;
+      font-family: var(--font-mono);
+      font-weight: 600;
     }
 
     .security-status-badge {
@@ -199,13 +202,12 @@
 
     .sidebar-nav-item:hover {
       background: var(--bg-surface-elevated);
-      border-color: #334155;
+      border-color: var(--border-hover);
     }
 
     .sidebar-nav-item.active {
-      border-color: var(--accent-primary);
-      background: rgba(16, 185, 129, 0.08);
-      box-shadow: 0 0 12px rgba(16, 185, 129, 0.15);
+      border-color: rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.06);
     }
 
     .sidebar-nav-icon {
@@ -291,13 +293,12 @@
 
     .sidebar-card-row:hover {
       background: var(--bg-surface-elevated);
-      border-color: #334155;
+      border-color: var(--border-hover);
     }
 
     .sidebar-card-row.active {
-      border-color: var(--border-accent);
-      background: rgba(56, 189, 248, 0.08);
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.15);
+      border-color: rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.06);
     }
 
     .sidebar-card-info {
@@ -459,7 +460,7 @@
     select:focus {
       outline: none;
       border-color: var(--border-focus);
-      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
     }
 
     .mono {
@@ -493,35 +494,37 @@
     }
 
     .btn-primary {
-      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-      color: #fff;
-      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
+      background: #ffffff;
+      color: #050505;
+      border-color: #ffffff;
     }
 
     .btn-primary:hover {
-      background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
-      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.45);
+      background: #e4e4e7;
+      border-color: #e4e4e7;
       transform: translateY(-1px);
     }
 
     .btn-secondary {
-      background: var(--bg-surface-elevated);
-      border-color: var(--border-subtle);
+      background: transparent;
+      border-color: rgba(255, 255, 255, 0.16);
       color: var(--text-primary);
     }
 
     .btn-secondary:hover {
-      background: var(--bg-surface-subtle);
-      border-color: #334155;
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.30);
     }
 
     .btn-success {
-      background-color: #059669;
-      color: #fff;
+      background-color: #ffffff;
+      color: #050505;
+      border-color: #ffffff;
     }
 
     .btn-success:hover {
-      background-color: #047857;
+      background-color: #e4e4e7;
+      border-color: #e4e4e7;
     }
 
     .btn-ghost {
@@ -573,15 +576,15 @@
     }
 
     .badge-gray {
-      background: rgba(107, 114, 128, 0.2);
+      background: rgba(255, 255, 255, 0.06);
       color: var(--text-secondary);
       border: 1px solid var(--border-subtle);
     }
 
     .badge-cyan {
-      background: rgba(56, 189, 248, 0.15);
-      color: #38bdf8;
-      border: 1px solid rgba(56, 189, 248, 0.3);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      border: 1px solid rgba(255, 255, 255, 0.18);
     }
 
     .badge-green {
@@ -656,11 +659,11 @@
 
     /* Live Terminal Preview Component */
     .preview-card-frame {
-      background: #060911;
-      border: 1px solid #1f2a40;
+      background: #080809;
+      border: 1px solid var(--border-subtle);
       border-radius: var(--radius-lg);
       padding: 16px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
     }
 
     .preview-frame-header {
@@ -668,7 +671,7 @@
       justify-content: space-between;
       align-items: center;
       padding-bottom: 10px;
-      border-bottom: 1px solid #1a2336;
+      border-bottom: 1px solid var(--border-subtle);
       margin-bottom: 14px;
     }
 
@@ -677,8 +680,8 @@
       align-items: center;
       gap: 6px;
       font-size: 0.72rem;
-      font-weight: 700;
-      color: var(--accent-primary);
+      font-weight: 600;
+      color: var(--text-secondary);
       text-transform: uppercase;
       letter-spacing: 0.05em;
     }
@@ -707,12 +710,12 @@
     }
 
     .preview-value-box {
-      background: #090e1a;
-      border: 1px solid #1c263c;
+      background: #050505;
+      border: 1px solid var(--border-subtle);
       padding: 6px 10px;
       border-radius: var(--radius-sm);
       font-size: 0.82rem;
-      color: #e2e8f0;
+      color: var(--text-primary);
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -726,9 +729,9 @@
     }
 
     .preview-code-tag {
-      background: rgba(16, 185, 129, 0.1);
-      border: 1px solid rgba(16, 185, 129, 0.25);
-      color: #a7f3d0;
+      background: #050505;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
       padding: 3px 7px;
       border-radius: var(--radius-sm);
       font-family: var(--font-mono);
@@ -745,21 +748,21 @@
     }
 
     .preview-seed-item {
-      background: #0c1322;
-      border: 1px solid #1c2840;
+      background: #050505;
+      border: 1px solid var(--border-subtle);
       padding: 3px 6px;
       border-radius: 4px;
       font-size: 0.74rem;
       font-family: var(--font-mono);
-      color: #cbd5e1;
+      color: var(--text-primary);
     }
 
     .preview-totp-display {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: #090f1d;
-      border: 1px solid #1a2742;
+      background: #050505;
+      border: 1px solid var(--border-subtle);
       padding: 8px 12px;
       border-radius: var(--radius-sm);
       margin-top: 4px;
@@ -782,13 +785,13 @@
     }
 
     .code-block {
-      background: #05080e;
+      background: #050505;
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-md);
       padding: 12px 16px;
       font-family: var(--font-mono);
       font-size: 0.85rem;
-      color: #e5e7eb;
+      color: var(--text-primary);
       overflow-x: auto;
       white-space: pre-wrap;
       word-break: break-all;
@@ -841,19 +844,19 @@
 
     .tab-btn.active {
       background: var(--bg-surface-elevated);
-      color: var(--border-accent);
+      color: var(--text-primary);
     }
 
     .toast {
       position: fixed;
       bottom: 24px;
       right: 24px;
-      background: #059669;
-      color: white;
+      background: #ffffff;
+      color: #050505;
       padding: 10px 18px;
       border-radius: var(--radius-md);
       font-weight: 600;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
       display: none;
       z-index: 2000;
       animation: fadeIn 0.2s;
@@ -899,9 +902,9 @@
     }
 
     .studio-banner-info {
-      background: rgba(56, 189, 248, 0.08);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      color: #e0f2fe;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-primary);
     }
 
     .studio-banner-error {
@@ -916,7 +919,7 @@
       gap: 8px;
       margin-top: 12px;
       padding: 12px;
-      background: #080d18;
+      background: #050505;
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-md);
     }
@@ -932,12 +935,12 @@
       font-family: var(--font-mono);
       font-size: 0.88rem;
       font-weight: 600;
-      color: #f8fafc;
+      color: #ffffff;
     }
 
     .word-pill-num {
       font-size: 0.72rem;
-      color: var(--accent-primary);
+      color: var(--text-muted);
       font-weight: 700;
     }
 
@@ -1170,7 +1173,7 @@
           </div>
         </div>
 
-        <div class="card" style="background: rgba(16, 185, 129, 0.05); border-color: rgba(16, 185, 129, 0.2);">
+        <div class="card" style="background: rgba(255, 255, 255, 0.03); border-color: var(--border-subtle);">
           <div style="display: flex; gap: 12px; align-items: flex-start;">
             <div style="font-size: 1.4rem;">💡</div>
             <div>
@@ -1277,11 +1280,11 @@
           </div>
         </div>
 
-        <div class="card" style="background: rgba(56, 189, 248, 0.05); border-color: rgba(56, 189, 248, 0.2);">
+        <div class="card" style="background: rgba(255, 255, 255, 0.03); border-color: var(--border-subtle);">
           <div style="display: flex; gap: 12px; align-items: flex-start;">
             <div style="font-size: 1.4rem;">📡</div>
             <div>
-              <div style="font-weight: 700; font-size: 0.95rem; color: var(--border-accent); margin-bottom: 4px;">Pillar 2: RFC 1035 DNS TXT Dead-Drop</div>
+              <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); margin-bottom: 4px;">Pillar 2: RFC 1035 DNS TXT Dead-Drop</div>
               <p style="font-size: 0.86rem; color: var(--text-secondary); line-height: 1.6;">
                 Even if your web hosting provider is offline or blocked, your encrypted ciphertext can be fetched directly via Cloudflare or Google DNS-over-HTTPS (DoH) queries to your recovery domain.
               </p>
@@ -1302,7 +1305,7 @@
   </div>
 
   <!-- Step 1: Download Your Vault -->
-  <div class="card" style="border-color: var(--status-green-border); background: rgba(6, 78, 59, 0.15); margin-bottom: 20px;">
+  <div class="card" style="border-color: var(--status-green-border); background: var(--status-green-bg); margin-bottom: 20px;">
     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
       <div>
         <h2 style="color: var(--status-green-text); font-size: 1.3rem; display: flex; align-items: center; gap: 8px;">
@@ -2017,7 +2020,7 @@ function renderLivePreview(cardId) {
       '<div class="preview-item-row">' +
         '<div class="preview-label">Secret Key / Token</div>' +
         '<div class="preview-value-box mono">' +
-          '<span style="color: #6ee7b7;">' + escapeHtml(secret) + '</span>' +
+          '<span style="color: var(--text-primary);">' + escapeHtml(secret) + '</span>' +
           '<span style="color: var(--status-green-text); font-size: 0.75rem; cursor: pointer;">Copy</span>' +
         '</div>' +
       '</div>';
@@ -2032,7 +2035,7 @@ function renderLivePreview(cardId) {
       html += 
         '<div class="preview-item-row" style="margin-top: 8px;">' +
           '<div class="preview-label">Sign-In Instructions</div>' +
-          '<div style="font-size: 0.78rem; color: var(--text-secondary); background: #070c17; border: 1px solid #1c263c; padding: 6px 10px; border-radius: 4px; white-space: pre-wrap;">' + escapeHtml(inst) + '</div>' +
+          '<div style="font-size: 0.78rem; color: var(--text-secondary); background: #050505; border: 1px solid var(--border-subtle); padding: 6px 10px; border-radius: 4px; white-space: pre-wrap;">' + escapeHtml(inst) + '</div>' +
         '</div>';
     }
   } else if (type === 'backup_codes') {
@@ -2113,7 +2116,7 @@ function renderLivePreview(cardId) {
     html += 
       '<div class="preview-item-row">' +
         '<div class="preview-label">Emergency Protocol Notes</div>' +
-        '<div style="font-size: 0.82rem; color: #cbd5e1; background: #070c17; border: 1px solid #1c263c; padding: 10px; border-radius: 6px; line-height: 1.5; white-space: pre-wrap;">' + escapeHtml(content) + '</div>' +
+        '<div style="font-size: 0.82rem; color: var(--text-secondary); background: #050505; border: 1px solid var(--border-subtle); padding: 10px; border-radius: 6px; line-height: 1.5; white-space: pre-wrap;">' + escapeHtml(content) + '</div>' +
       '</div>';
   }
 
