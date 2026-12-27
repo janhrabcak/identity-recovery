@@ -20,13 +20,21 @@
 ---
 
 ## Studio Workspace & DOM Security Invariants (`scripts/build-builder.js` -> `tools/builder.html`)
-- **Generator Architecture:** `scripts/build-builder.js` reads `public/index.html`, converts it to Base64 (`DEFAULT_INDEX_TEMPLATE_B64`), and injects it into `BUILDER_HTML`. Running `npm run build` writes `tools/builder.html`.
+- **Generator Architecture (`String.raw` Invariant):** `scripts/build-builder.js` reads `public/index.html`, converts it to Base64 (`DEFAULT_INDEX_TEMPLATE_B64`), and injects it into `BUILDER_HTML`. `BUILDER_HTML` **must** use `String.raw` so regexes (`\s+`, `\r\n`, `\d+`) and string escapes (`\'`, `\n`) inside the embedded `<script>` are emitted verbatim into `tools/builder.html` (without `String.raw`, `/\s+/` compiles to `/s+/` and breaks `normalizePassphrase`, `injectIntoTemplate`, and string literals). Running `npm run build` writes `tools/builder.html`.
 - **Card ID Sanitization (`sanitizeCardId`):** Both `public/index.html` and `scripts/build-builder.js` strictly strip non-`[a-zA-Z0-9_-]` characters from `item.id` / `data.id`. Never interpolate raw imported `item.id` into inline `onclick` handlers, `innerHTML`, or `querySelector('[data-id="..."]')`.
+- **Backup Code Parsing & Import Preservation (`parseBackupCodes`, `buildServiceOptions`, `addCard`):**
+  - `parseBackupCodes()` supports newline/comma/semicolon/tab/multi-space delimiters, strips leading list markers (`1. `, `- `), collapses single-line grouped codes (e.g. Google's `2345 6789` → `23456789`), and allows up to 64-char tokens (preserving Apple's 28-char hyphenated recovery keys).
+  - `addCard()` normalizes legacy `type: "totp"` → `totp_group` (handling both `seeds` and single `seed`), falls back unknown types to `key_value`, and `buildServiceOptions()` dynamically preserves non-preset `service` strings instead of clobbering them to `"Other"`. File `<input>` handlers reset `e.target.value = ''` so re-importing the same filename triggers `change`.
+- **Resilient Date & Webhook Handling (`public/index.html`, `scripts/check-staleness.js`):**
+  - Both `renderStalenessBanner()` and `evaluateVaultFreshness()` must check `Number.isNaN(genDate.getTime())` before calling `.toISOString()`, preventing malformed `generatedAt` values from throwing `RangeError` and locking users out of decrypted vaults.
+  - `ntfy.sh` webhook `Title` HTTP headers must be pure ASCII/ISO-8859-1 (never raw Unicode emojis), because Node's Undici `fetch` enforces `ByteString` headers; emojis belong in the `Tags` header.
 - **Layout Model (Option 2 Split-Pane):**
   - Left rail (`320px`): Persistent Diceware key status, quick-add palette (`#btn-add-pm`, `#btn-add-codes`, etc.), scrollable vault card deck, and sticky build CTA (`#btn-build-vault`).
   - Center/Right Canvas: Dedicated panels for Passphrase (`#panel-passphrase`), Settings (`#panel-settings`), and Card Editor (`#panel-card-editor`).
   - Live Terminal Preview: When editing a credential card, `#live-preview-content` renders the decrypted terminal appearance in real-time, responding synchronously to `input` events.
-- **CLI & `npx` Path Resolution (`scripts/deploy.sh` & `scripts/cli.js`):**
+- **CLI, `deploy.sh` Portability & DNS Invariants (`scripts/deploy.sh` & `scripts/cli.js`):**
+  - `deploy.sh` must remain macOS Bash 3.2 and BSD `grep` compatible: never use `${var^^}` (use `tr '[:lower:]' '[:upper:]'`) and never use GNU-only `\s` in `grep -E` (use `[[:space:]]` via `read_env_var`).
+  - `deploy.sh` validates `DEPLOY_PROVIDER` (`cloudflare|netlify|vercel`) upfront before encrypting or shredding, passes `PASSPHRASE` strictly via `ENCRYPT_PASSPHRASE` env var (never `argv`), round-trip decrypts the staged HTML artifact (`$DEPLOY_DIR/index.html` or `public/index.html`) before deploying, and splits Cloudflare DNS TXT payloads into RFC 1035 quoted 255-byte chunks.
   - `deploy.sh` captures `CALLER_CWD="$(pwd)"` before `cd "$REPO_ROOT"` so relative `payload.json` and `.env` paths resolve from the user's invoking directory when run via `npx github:janhrabcak/identity-recovery`.
   - Git worktree verification (`git rev-parse --is-inside-work-tree`) is only enforced in `GIT_PUSH` mode, allowing `DIRECT_UPLOAD` mode to run from `npx` tarballs without `.git`.
 - **Negative Decisions:**
@@ -36,11 +44,13 @@
 ---
 
 ## Automated Verification & Test Invariants
-- `tests/test-suite.js` executes 20 automated tests:
-  - **Test 17:** Enforces zero external scripts/styles, strict CSP `default-src 'none'`, 600,000 PBKDF2 iterations, AES-GCM references, and embedded template presence in `tools/builder.html`.
-  - **Test 18:** Verifies edge security headers (`no-store`, `DENY`, strict CSP) across `vercel.json` and `netlify.toml`, and checks provider CLI generators.
-  - **Test 19:** Verifies modular card payload round-trip encryption/decryption parity across all 6 item types (`password_manager`, `backup_codes`, `seed_phrase`, `totp_group`, `key_value`, `notes`), AND executes `public/index.html`'s `renderVault()`, `toggleCodeUsedForCard()`, and `lockVault()` inside a sandboxed Node `vm` DOM context to catch any runtime `ReferenceError` or `TypeError`.
-  - **Test 20:** Enforces decoupled domain architecture and standalone builder compilation.
+- `tests/test-suite.js` executes 20 automated tests, including real `vm`-sandboxed execution of both `public/index.html` and `tools/builder.html`:
+  - **Tests 2 & 3:** Non-tautological rejection checks for wrong passphrases and corrupted ciphertext.
+  - **Tests 4, 8, 16, 19:** Execute real `public/index.html` functions (`renderStalenessBanner`, `fetchPayloadFromDns`, `generateTOTP`, `normalizeVaultPayload`, `renderVault`, `toggleCodeUsedForCard`, `lockVault`) inside a Node `vm` DOM sandbox—including invalid `generatedAt` handling and Cloudflare→Google DoH failover.
+  - **Tests 13 & 15:** Verify `deploy.sh` syntax, Bash 3.2/BSD-grep portability, `.env` parsing, invalid `--provider` rejection, 255-byte TXT chunking, and real Undici `Request` ByteString validation across `ntfy.sh`/Discord/Slack webhooks.
+  - **Test 17:** Enforces zero external scripts/styles, strict CSP, and executes `tools/builder.html` inside `vm` to verify `normalizePassphrase`, cross-compatible `encryptPayload`/`injectIntoTemplate`, `parseBackupCodes` (Google 4+4 & Apple 28-char), `buildServiceOptions`, and `addCard()` normalization (`totp` → `totp_group`, unknown → `key_value`).
+  - **Test 18:** Verifies edge security headers (`no-store`, `DENY`, strict CSP) across `vercel.json`, `netlify.toml`, and `generateAllConfigs()` output (including PWA `worker-src`/`manifest-src`/`connect-src 'self'`).
+  - **Test 20:** Enforces decoupled domain architecture, standalone builder compilation, and byte-for-byte mirror parity with `../idrecoverykit-site/app/index.html` and `scripts/providers/base-provider.js`.
 
 ---
 

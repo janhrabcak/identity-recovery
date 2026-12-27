@@ -29,7 +29,7 @@ if (!fs.existsSync(toolsDir)) {
 
 import { DICEWARE_WORDS } from './diceware-words.js';
 
-const BUILDER_HTML = `<!DOCTYPE html>
+const BUILDER_HTML = String.raw`<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -1406,6 +1406,44 @@ function escapeHtml(str) {
     .replace(/'/g, '&#039;');
 }
 
+function parseBackupCodes(raw) {
+  if (!raw || typeof raw !== 'string') return [];
+  const codes = [];
+  const segments = raw.split(/[\r\n,;]+|\t|\s{2,}/);
+  segments.forEach(function(seg) {
+    const cleaned = seg.trim().replace(/^(?:\d+[.)]|[-*•])\s+/, '').trim();
+    if (!cleaned) return;
+    // Single grouped code on one segment (e.g. Google "2345 6789" or spaced 4-5 char groups)
+    if (/^[A-Za-z0-9]{3,5}(?:\s+[A-Za-z0-9]{3,5})+$/.test(cleaned)) {
+      const joined = cleaned.replace(/\s+/g, '');
+      if (joined.length >= 6 && joined.length <= 64) {
+        codes.push(joined);
+      }
+      return;
+    }
+    const tokens = cleaned.split(/\s+/);
+    tokens.forEach(function(tok) {
+      if (/^[A-Za-z0-9_-]{6,64}$/.test(tok)) {
+        codes.push(tok);
+      }
+    });
+  });
+  return codes;
+}
+
+function buildServiceOptions(presets, currentService, labelsMap) {
+  labelsMap = labelsMap || {};
+  let html = '';
+  presets.forEach(function(preset) {
+    html += '<option value="' + escapeHtml(preset) + '"' + (currentService === preset ? ' selected' : '') + '>' + escapeHtml(labelsMap[preset] || preset) + '</option>';
+  });
+  if (currentService && !presets.includes(currentService) && currentService !== 'Other') {
+    html += '<option value="' + escapeHtml(currentService) + '" selected>' + escapeHtml(currentService) + '</option>';
+  }
+  html += '<option value="Other"' + (currentService === 'Other' ? ' selected' : '') + '>' + escapeHtml(labelsMap.Other || 'Other') + '</option>';
+  return html;
+}
+
 let cardCounter = 0;
 
 function updateEmptyNotice() {
@@ -1537,7 +1575,7 @@ function updateSidebarCardRow(cardId) {
       metaEl.innerText = email || card.querySelector('.pm-service')?.value || 'Credentials';
     } else if (type === 'backup_codes') {
       const ta = card.querySelector('.codes-textarea')?.value || '';
-      const count = (ta.match(/\b[A-Za-z0-9_-]{6,16}\b/g) || []).length;
+      const count = parseBackupCodes(ta).length;
       metaEl.innerText = count + ' backup codes';
     } else if (type === 'seed_phrase') {
       const ta = card.querySelector('.seed-textarea')?.value.trim() || '';
@@ -1692,7 +1730,8 @@ function renderLivePreview(cardId) {
     }
   } else if (type === 'backup_codes') {
     const raw = card.querySelector('.codes-textarea')?.value || '';
-    const codes = raw.match(/\b[A-Za-z0-9_-]{6,16}\b/g) || ['48291042', '71039821', '33029184'];
+    const parsedCodes = parseBackupCodes(raw);
+    const codes = parsedCodes.length > 0 ? parsedCodes : ['48291042', '71039821', '33029184'];
     html += 
       '<div class="preview-item-row">' +
         '<div style="display: flex; justify-content: space-between; align-items: center;">' +
@@ -1775,6 +1814,27 @@ function renderLivePreview(cardId) {
 
 function addCard(type, data) {
   data = data || {};
+  if (type === 'totp') {
+    type = 'totp_group';
+  }
+  const KNOWN_TYPES = ['password_manager', 'backup_codes', 'seed_phrase', 'totp_group', 'key_value', 'notes'];
+  if (!KNOWN_TYPES.includes(type)) {
+    const fallbackEntries = [];
+    if (Array.isArray(data.entries)) {
+      data.entries.forEach(function(e) { fallbackEntries.push(e); });
+    } else {
+      Object.keys(data).forEach(function(k) {
+        if (!['id', 'type', 'title', 'service'].includes(k) && data[k] !== undefined && data[k] !== null) {
+          fallbackEntries.push({
+            label: k,
+            value: typeof data[k] === 'object' ? JSON.stringify(data[k]) : String(data[k])
+          });
+        }
+      });
+    }
+    data = Object.assign({}, data, { entries: fallbackEntries });
+    type = 'key_value';
+  }
   cardCounter++;
   const fallbackId = 'card_' + cardCounter + '_' + Date.now().toString(36);
   const cardId = data.id ? (String(data.id).replace(/[^a-zA-Z0-9_-]/g, '') || fallbackId) : fallbackId;
@@ -1795,12 +1855,7 @@ function addCard(type, data) {
         '<div class="form-group">' +
           '<label>Service Preset</label>' +
           '<select class="pm-service">' +
-            '<option value="1Password"' + (service === '1Password' ? ' selected' : '') + '>1Password</option>' +
-            '<option value="Bitwarden"' + (service === 'Bitwarden' ? ' selected' : '') + '>Bitwarden</option>' +
-            '<option value="KeePassXC"' + (service === 'KeePassXC' ? ' selected' : '') + '>KeePassXC</option>' +
-            '<option value="Dashlane"' + (service === 'Dashlane' ? ' selected' : '') + '>Dashlane</option>' +
-            '<option value="Proton Pass"' + (service === 'Proton Pass' ? ' selected' : '') + '>Proton Pass</option>' +
-            '<option value="Other"' + (!['1Password', 'Bitwarden', 'KeePassXC', 'Dashlane', 'Proton Pass'].includes(service) ? ' selected' : '') + '>Other / Custom</option>' +
+            buildServiceOptions(['1Password', 'Bitwarden', 'KeePassXC', 'Dashlane', 'Proton Pass'], service, { Other: 'Other / Custom' }) +
           '</select>' +
         '</div>' +
         '<div class="form-group">' +
@@ -1830,12 +1885,11 @@ function addCard(type, data) {
         '<div class="form-group">' +
           '<label>Service Preset</label>' +
           '<select class="codes-service">' +
-            '<option value="Google"' + (service === 'Google' ? ' selected' : '') + '>Google (8-digit)</option>' +
-            '<option value="GitHub"' + (service === 'GitHub' ? ' selected' : '') + '>GitHub (10-char)</option>' +
-            '<option value="Apple"' + (service === 'Apple' ? ' selected' : '') + '>Apple (Recovery Key)</option>' +
-            '<option value="Microsoft"' + (service === 'Microsoft' ? ' selected' : '') + '>Microsoft</option>' +
-            '<option value="AWS"' + (service === 'AWS' ? ' selected' : '') + '>AWS</option>' +
-            '<option value="Other"' + (!['Google', 'GitHub', 'Apple', 'Microsoft', 'AWS'].includes(service) ? ' selected' : '') + '>Other</option>' +
+            buildServiceOptions(['Google', 'GitHub', 'Apple', 'Microsoft', 'AWS'], service, {
+              Google: 'Google (8-digit)',
+              GitHub: 'GitHub (10-char)',
+              Apple: 'Apple (Recovery Key)'
+            }) +
           '</select>' +
         '</div>' +
         '<div class="form-group">' +
@@ -1857,12 +1911,9 @@ function addCard(type, data) {
         '<div class="form-group">' +
           '<label>Wallet / Service Preset</label>' +
           '<select class="seed-service">' +
-            '<option value="Ledger"' + (service === 'Ledger' ? ' selected' : '') + '>Ledger</option>' +
-            '<option value="Trezor"' + (service === 'Trezor' ? ' selected' : '') + '>Trezor</option>' +
-            '<option value="MetaMask"' + (service === 'MetaMask' ? ' selected' : '') + '>MetaMask</option>' +
-            '<option value="Phantom"' + (service === 'Phantom' ? ' selected' : '') + '>Phantom</option>' +
-            '<option value="BIP-39"' + (service === 'BIP-39' ? ' selected' : '') + '>Standard BIP-39 (12/24 words)</option>' +
-            '<option value="Other"' + (!['Ledger', 'Trezor', 'MetaMask', 'Phantom', 'BIP-39'].includes(service) ? ' selected' : '') + '>Other</option>' +
+            buildServiceOptions(['Ledger', 'Trezor', 'MetaMask', 'Phantom', 'BIP-39'], service, {
+              'BIP-39': 'Standard BIP-39 (12/24 words)'
+            }) +
           '</select>' +
         '</div>' +
         '<div class="form-group">' +
@@ -1913,7 +1964,7 @@ function addCard(type, data) {
     const ta = card.querySelector('.codes-textarea');
     const badge = card.querySelector('.codes-badge');
     const updateCodes = function() {
-      const matches = (ta.value.match(/\b[A-Za-z0-9_-]{6,16}\b/g) || []);
+      const matches = parseBackupCodes(ta.value);
       badge.textContent = matches.length + ' codes parsed';
       badge.className = matches.length >= 10 ? 'badge badge-green' : (matches.length > 0 ? 'badge badge-amber' : 'badge badge-gray');
     };
@@ -1967,6 +2018,8 @@ function addCard(type, data) {
       });
     } else if (data.seeds && typeof data.seeds === 'object') {
       for (const [k, v] of Object.entries(data.seeds)) addRow(k, String(v));
+    } else if (data.seed) {
+      addRow(data.service || 'Default', String(data.seed));
     } else {
       addRow('Google', '');
     }
@@ -2046,7 +2099,7 @@ function getCardsData() {
       });
     } else if (type === 'backup_codes') {
       const raw = card.querySelector('.codes-textarea').value;
-      const codes = raw.match(/\b[A-Za-z0-9_-]{6,16}\b/g) || [];
+      const codes = parseBackupCodes(raw);
       items.push({
         id: id,
         type: type,
@@ -2485,6 +2538,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   document.getElementById('input-template-file').addEventListener('change', function(e) {
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
     const reader = new FileReader();
     reader.onload = function(evt) {
@@ -2503,6 +2557,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   document.getElementById('input-json-file').addEventListener('change', function(e) {
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
     const reader = new FileReader();
     reader.onload = function(evt) {

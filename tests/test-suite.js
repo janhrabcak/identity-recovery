@@ -1,6 +1,8 @@
 import { encryptPayload, decryptPayload, createSamplePayload, normalizePassphrase, evaluatePassphraseEntropy } from '../scripts/encrypt.js';
-import { subtle, webcrypto } from 'node:crypto';
+import { webcrypto } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +11,144 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..');
 const HTML_PATH = path.join(REPO_ROOT, 'public', 'index.html');
+
+/**
+ * Loads public/index.html inline scripts inside an isolated Node vm DOM context.
+ * Allows testing actual terminal runtime functions (TOTP, DoH, staleness, rendering).
+ */
+function createTerminalSandbox(htmlContent, { fetchImpl } = {}) {
+  const scriptMatches = [...htmlContent.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
+  const mainScript = scriptMatches.map(m => m[1]).join('\n');
+  const domElements = new Map();
+
+  function createMockEl(tag = 'div') {
+    const el = {
+      tagName: tag.toUpperCase(),
+      id: '',
+      className: '',
+      textContent: '',
+      value: '',
+      style: {},
+      dataset: {},
+      children: [],
+      classList: {
+        add() {},
+        remove() {},
+        toggle() {},
+        contains() { return false; }
+      },
+      appendChild(child) {
+        this.children.push(child);
+        if (child && child.id) domElements.set(child.id, child);
+        return child;
+      },
+      prepend(child) {
+        this.children.unshift(child);
+        return child;
+      },
+      removeChild() {},
+      remove() {},
+      addEventListener() {},
+      querySelector() { return createMockEl(); },
+      querySelectorAll() { return []; },
+      getAttribute() { return ''; },
+      setAttribute() {},
+      getContext() { return { clearRect() {}, fillRect() {} }; },
+      getBoundingClientRect() { return {}; },
+      scrollIntoView() {},
+      focus() {}
+    };
+    let _innerHTML = '';
+    Object.defineProperty(el, 'innerHTML', {
+      get() { return _innerHTML; },
+      set(val) {
+        _innerHTML = String(val);
+        if (_innerHTML === '') this.children = [];
+        const idMatches = [..._innerHTML.matchAll(/id=["']([^"']+)["']/g)];
+        for (const m of idMatches) {
+          if (!domElements.has(m[1])) domElements.set(m[1], createMockEl('span'));
+        }
+      }
+    });
+    return el;
+  }
+
+  const sandboxDocument = {
+    createElement(tag) { return createMockEl(tag); },
+    getElementById(id) {
+      if (!domElements.has(id)) domElements.set(id, createMockEl('div'));
+      return domElements.get(id);
+    },
+    querySelector(sel) {
+      if (sel === 'meta[name="recovery-dns-domain"]') {
+        const meta = createMockEl('meta');
+        meta.content = 'recovery.yourdomain.com';
+        return meta;
+      }
+      return createMockEl('meta');
+    },
+    querySelectorAll() { return []; },
+    addEventListener() {},
+    body: createMockEl('body')
+  };
+
+  const sandboxSession = new Map();
+  const sandboxContext = vm.createContext({
+    window: {
+      crypto: webcrypto,
+      location: { search: '', href: 'http://localhost/' },
+      scrollTo() {},
+      addEventListener() {},
+      URL: { createObjectURL() { return ''; }, revokeObjectURL() {} }
+    },
+    document: sandboxDocument,
+    sessionStorage: {
+      getItem(k) { return sandboxSession.get(k) || null; },
+      setItem(k, v) { sandboxSession.set(k, String(v)); },
+      removeItem(k) { sandboxSession.delete(k); },
+      key(i) { return Array.from(sandboxSession.keys())[i] || null; },
+      get length() { return sandboxSession.size; }
+    },
+    navigator: { clipboard: { writeText: async () => {} } },
+    fetch: fetchImpl || (async () => { throw new Error('Unexpected fetch'); }),
+    encodeURIComponent,
+    URLSearchParams,
+    URL,
+    TextEncoder,
+    TextDecoder,
+    Uint8Array,
+    Uint32Array,
+    ArrayBuffer,
+    DataView,
+    Set,
+    Map,
+    Date,
+    Math,
+    JSON,
+    String,
+    Number,
+    Boolean,
+    Array,
+    Object,
+    RegExp,
+    Error,
+    Promise,
+    atob: (b64) => Buffer.from(b64, 'base64').toString('binary'),
+    btoa: (bin) => Buffer.from(bin, 'binary').toString('base64'),
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    confirm: () => true,
+    alert: () => {},
+    console
+  });
+  sandboxContext.window.window = sandboxContext.window;
+  sandboxContext.window.document = sandboxDocument;
+
+  vm.runInContext(mainScript, sandboxContext);
+  return { sandboxContext, sandboxDocument };
+}
 
 async function runTests() {
   console.log("=== RUNNING TEST SUITE ===");
@@ -30,56 +170,73 @@ async function runTests() {
     throw new Error("Test 1 Failed: Decrypted payload does not match original.");
   }
 
-  // Test 2: Incorrect Passphrase rejection
+  // Test 2: Incorrect Passphrase rejection (non-tautological)
   console.log("\n[Test 2] Incorrect Passphrase Rejection");
+  let wrongPassRejected = false;
   try {
     await decryptPayload(freshB64, "wrong passphrase phrase phrase phrase phrase");
-    throw new Error("Test 2 Failed: Decryption should have failed with wrong passphrase!");
   } catch (err) {
-    console.log("✓ Test 2 Passed: Wrong passphrase correctly rejected:", err.message);
+    if (err.message.includes("Decryption failed")) {
+      wrongPassRejected = true;
+      console.log("✓ Test 2 Passed: Wrong passphrase correctly rejected:", err.message);
+    } else {
+      throw err;
+    }
+  }
+  if (!wrongPassRejected) {
+    throw new Error("Test 2 Failed: Decryption should have failed with wrong passphrase!");
   }
 
-  // Test 3: Corrupted Ciphertext rejection
+  // Test 3: Corrupted Ciphertext rejection (non-tautological)
   console.log("\n[Test 3] Corrupted Ciphertext Rejection");
+  let corruptedRejected = false;
   try {
     const corruptedB64 = freshB64.substring(0, 20) + "AAAA" + freshB64.substring(24);
     await decryptPayload(corruptedB64, passphrase);
-    throw new Error("Test 3 Failed: Decryption should have failed with corrupted ciphertext!");
   } catch (err) {
-    console.log("✓ Test 3 Passed: Corrupted ciphertext correctly rejected:", err.message);
+    if (err.message.includes("Decryption failed") || err.message.includes("malformed")) {
+      corruptedRejected = true;
+      console.log("✓ Test 3 Passed: Corrupted ciphertext correctly rejected:", err.message);
+    } else {
+      throw err;
+    }
+  }
+  if (!corruptedRejected) {
+    throw new Error("Test 3 Failed: Decryption should have failed with corrupted ciphertext!");
   }
 
-  // Test 4: Staleness Calculation Logic
-  console.log("\n[Test 4] Staleness Banner Calculation Verification");
-  function evaluateStaleness(generatedAtStr, staleAfterMonths) {
-    const genDate = new Date(generatedAtStr);
-    const now = new Date();
-    const diffMs = now.getTime() - genDate.getTime();
-    const diffDays = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
-    const diffMonths = +(diffDays / 30.4375).toFixed(1);
-
-    const expireDate = new Date(genDate);
-    expireDate.setMonth(expireDate.getMonth() + staleAfterMonths);
-    const daysUntilStale = Math.round((expireDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-
-    if (daysUntilStale < 0) return "STALE";
-    if (daysUntilStale <= 30) return "EXPIRING_SOON";
-    return "FRESH";
-  }
+  // Test 4: Staleness Banner Calculation Verification (executing real public/index.html renderStalenessBanner)
+  console.log("\n[Test 4] Staleness Banner Calculation Verification (Real Terminal Code)");
+  const html = fs.readFileSync(HTML_PATH, 'utf8');
+  const { sandboxContext: bannerCtx, sandboxDocument: bannerDoc } = createTerminalSandbox(html);
 
   const now = new Date();
   const fiveDaysAgo = new Date(now.getTime() - 5 * 24 * 3600 * 1000).toISOString();
   const fiveMonthsAgo = new Date(now.getTime() - 155 * 24 * 3600 * 1000).toISOString();
   const sevenMonthsAgo = new Date(now.getTime() - 210 * 24 * 3600 * 1000).toISOString();
 
-  const statusFresh = evaluateStaleness(fiveDaysAgo, 6);
-  const statusExpiring = evaluateStaleness(fiveMonthsAgo, 6);
-  const statusStale = evaluateStaleness(sevenMonthsAgo, 6);
+  bannerCtx.renderStalenessBanner({ generatedAt: fiveDaysAgo, staleAfterMonths: 6, canaryCode: "12345678" });
+  const badgeFresh = bannerDoc.getElementById("banner-badge").textContent;
 
-  if (statusFresh === "FRESH" && statusExpiring === "EXPIRING_SOON" && statusStale === "STALE") {
-    console.log("✓ Test 4 Passed: Staleness logic correctly categorized FRESH, EXPIRING_SOON, and STALE.");
+  bannerCtx.renderStalenessBanner({ generatedAt: fiveMonthsAgo, staleAfterMonths: 6, canaryCode: "12345678" });
+  const badgeExpiring = bannerDoc.getElementById("banner-badge").textContent;
+
+  bannerCtx.renderStalenessBanner({ generatedAt: sevenMonthsAgo, staleAfterMonths: 6, canaryCode: "12345678" });
+  const badgeStale = bannerDoc.getElementById("banner-badge").textContent;
+
+  // Invalid date must NOT throw RangeError (would lock user out of a validly decrypted vault)
+  bannerCtx.renderStalenessBanner({ generatedAt: "not-a-valid-date", staleAfterMonths: 6, canaryCode: "12345678" });
+  const badgeInvalid = bannerDoc.getElementById("banner-badge").textContent;
+  const headlineInvalid = bannerDoc.getElementById("banner-headline").textContent;
+
+  if (badgeFresh === "FRESH" &&
+      badgeExpiring === "EXPIRING SOON" &&
+      badgeStale === "STALE / EXPIRED" &&
+      badgeInvalid === "Unknown Age" &&
+      headlineInvalid.includes("Invalid")) {
+    console.log("✓ Test 4 Passed: Real renderStalenessBanner handles FRESH, EXPIRING SOON, STALE, and invalid dates safely.");
   } else {
-    throw new Error(`Test 4 Failed: Expected FRESH/EXPIRING_SOON/STALE, got ${statusFresh}/${statusExpiring}/${statusStale}`);
+    throw new Error(`Test 4 Failed: Got badges ${badgeFresh}/${badgeExpiring}/${badgeStale}/${badgeInvalid} (${headlineInvalid})`);
   }
 
   // Test 5: Verify public/index.html contains zero external dependencies
@@ -87,7 +244,6 @@ async function runTests() {
   if (!fs.existsSync(HTML_PATH)) {
     throw new Error(`Test 5 Failed: index.html not found at ${HTML_PATH}`);
   }
-  const html = fs.readFileSync(HTML_PATH, 'utf8');
 
   if (/<script\s+src=/i.test(html)) {
     throw new Error("Test 5 Failed: index.html has external <script src=...>!");
@@ -134,24 +290,48 @@ async function runTests() {
   if (evalStale.status !== "STALE") {
     throw new Error(`Test 7 Failed: Expected STALE, got ${evalStale.status}`);
   }
-  console.log("✓ Test 7 Passed: evaluateVaultFreshness verified across FRESH, EXPIRING_SOON, and STALE.");
 
-  // Test 8: DNS-over-HTTPS (DoH) parser verification
-  console.log("\n[Test 8] DNS-over-HTTPS (DoH) Multi-Chunk Parser Test");
-  function parseDnsChunks(rawData) {
-    const chunks = [...rawData.matchAll(/"([^"]*)"/g)].map(m => m[1]);
-    return chunks.length > 0 ? chunks.join("") : rawData.replace(/["\s]/g, "");
+  const simulatedInvalidHtml = `<meta name="vault-generated-at" content="not-a-valid-date"><meta name="vault-stale-after-months" content="6">`;
+  const evalInvalid = evaluateVaultFreshness(simulatedInvalidHtml);
+  if (evalInvalid.status !== "UNKNOWN" || !evalInvalid.message.includes("Invalid generation timestamp")) {
+    throw new Error(`Test 7 Failed: Expected UNKNOWN for invalid date, got ${evalInvalid.status} (${evalInvalid.message})`);
+  }
+  console.log("✓ Test 7 Passed: evaluateVaultFreshness verified across FRESH, EXPIRING_SOON, STALE, and invalid timestamps.");
+
+  // Test 8: DNS-over-HTTPS (DoH) real fetchPayloadFromDns() multi-chunk & failover verification
+  console.log("\n[Test 8] DNS-over-HTTPS (DoH) Multi-Chunk & Failover Test (Real Terminal Code)");
+  const longSampleB64 = freshB64;
+  const cfQuotedChunks = (longSampleB64.match(/.{1,255}/g) || []).map(c => `"${c}"`).join(" ");
+
+  // 8a: Cloudflare quoted 255-byte multi-chunk TXT response
+  const { sandboxContext: dohCfCtx, sandboxDocument: dohCfDoc } = createTerminalSandbox(html, {
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({ Answer: [{ type: 16, data: cfQuotedChunks }] })
+    })
+  });
+  await dohCfCtx.fetchPayloadFromDns();
+  if (dohCfDoc.getElementById("ciphertext-input").value !== longSampleB64) {
+    throw new Error("Test 8 Failed: Real fetchPayloadFromDns failed to reassemble Cloudflare 255-byte quoted TXT chunks!");
   }
 
-  const sampleB64Data = "SZZE4GwWbrmJPW0fQBU0ivfOgFYnuPElmWotUz1LnPiPo9sGnuaPHxkxOrEqK1xr";
-  const cfFormat = `"${sampleB64Data.slice(0, 30)}" "${sampleB64Data.slice(30)}"`;
-  const googleFormat = sampleB64Data;
-
-  if (parseDnsChunks(cfFormat) === sampleB64Data && parseDnsChunks(googleFormat) === sampleB64Data) {
-    console.log("✓ Test 8 Passed: DoH parser accurately handles Cloudflare and Google DoH formats.");
-  } else {
-    throw new Error("Test 8 Failed: DoH chunk parser mismatch!");
+  // 8b: Failover from Cloudflare failure to Google DoH unquoted response
+  let dohAttempts = 0;
+  const { sandboxContext: dohFailoverCtx, sandboxDocument: dohFailoverDoc } = createTerminalSandbox(html, {
+    fetchImpl: async (url) => {
+      dohAttempts++;
+      if (url.includes("cloudflare-dns.com")) throw new Error("Simulated CF outage");
+      return {
+        ok: true,
+        json: async () => ({ Answer: [{ type: 16, data: longSampleB64 }] })
+      };
+    }
+  });
+  await dohFailoverCtx.fetchPayloadFromDns();
+  if (dohAttempts !== 2 || dohFailoverDoc.getElementById("ciphertext-input").value !== longSampleB64) {
+    throw new Error(`Test 8 Failed: Expected failover to Google DoH (attempts=${dohAttempts})!`);
   }
+  console.log("✓ Test 8 Passed: Real fetchPayloadFromDns accurately handles 255-byte quoted chunks and CF→Google failover.");
 
   // Test 9: Configurable Recovery DNS Domain check
   console.log("\n[Test 9] Configurable Recovery DNS Domain Verification");
@@ -263,10 +443,65 @@ async function runTests() {
   const deployScript = fs.readFileSync(deployScriptPath, 'utf8');
   if (!deployScript.includes("api.cloudflare.com/client/v4/zones") ||
       !deployScript.includes("CLOUDFLARE_API_TOKEN") ||
-      !deployScript.includes("ttl: 120")) {
-    throw new Error("Test 13 Failed: scripts/deploy.sh missing Cloudflare DNS API sync logic or 120s TTL!");
+      !deployScript.includes("ttl: 120") ||
+      !deployScript.includes(".{1,255}")) {
+    throw new Error("Test 13 Failed: scripts/deploy.sh missing Cloudflare DNS API sync logic, 120s TTL, or 255-byte TXT chunking!");
   }
-  console.log("✓ Test 13 Passed: Cloudflare DNS API synchronization and configuration integrity verified.");
+  if (deployScript.includes("${DEPLOY_PROVIDER^^}")) {
+    throw new Error("Test 13 Failed: scripts/deploy.sh uses Bash 4+ ${DEPLOY_PROVIDER^^} syntax (breaks macOS Bash 3.2)!");
+  }
+  if (/grep\s+-E\s+['"]\^\\s/.test(deployScript)) {
+    throw new Error("Test 13 Failed: scripts/deploy.sh uses GNU-only \\s in grep -E (breaks BSD grep on macOS)!");
+  }
+  if (!deployScript.includes("ENCRYPT_PASSPHRASE=\"$PASSPHRASE\"") || !deployScript.includes("decryptPayload")) {
+    throw new Error("Test 13 Failed: scripts/deploy.sh missing env-based passphrase check or round-trip artifact verification!");
+  }
+
+  // Syntax check deploy.sh
+  execFileSync('bash', ['-n', deployScriptPath], { stdio: 'pipe' });
+
+  // Verify invalid provider fails fast before encrypting or shredding
+  let invalidProviderFailed = false;
+  try {
+    execFileSync('bash', [deployScriptPath, '--provider', 'invalid-provider'], { stdio: 'pipe' });
+  } catch (err) {
+    if (err.status !== 0 && String(err.stderr || '').includes('Unsupported provider')) {
+      invalidProviderFailed = true;
+    }
+  }
+  if (!invalidProviderFailed) {
+    throw new Error("Test 13 Failed: scripts/deploy.sh did not fail fast on invalid --provider!");
+  }
+
+  // Verify portable read_env_var handles CRLF, quotes, inline comments, and duplicate keys
+  const tmpEnvDir = fs.mkdtempSync(path.join(os.tmpdir(), 'idrec-env-test-'));
+  try {
+    const tmpEnvFile = path.join(tmpEnvDir, '.env');
+    fs.writeFileSync(
+      tmpEnvFile,
+      [
+        '# DEPLOY_PROVIDER=ignored',
+        'DEPLOY_PROVIDER=netlify # inline comment\r',
+        'CLOUDFLARE_PAGES_PROJECT="my-vault-old"\r',
+        '  CLOUDFLARE_PAGES_PROJECT="my-vault-new" # comment\r',
+        "RECOVERY_DOMAIN='sos.example.com'\r",
+      ].join('\n'),
+      'utf8'
+    );
+    const envTestScript = `
+      set -eo pipefail
+      eval "$(awk '/^read_env_var\\(\\)/,/^}/' "${deployScriptPath}")"
+      printf '%s|%s|%s' "$(read_env_var DEPLOY_PROVIDER "${tmpEnvFile}")" "$(read_env_var CLOUDFLARE_PAGES_PROJECT "${tmpEnvFile}")" "$(read_env_var RECOVERY_DOMAIN "${tmpEnvFile}")"
+    `;
+    const parsedEnv = execFileSync('bash', ['-c', envTestScript], { encoding: 'utf8' });
+    if (parsedEnv !== 'netlify|my-vault-new|sos.example.com') {
+      throw new Error(`Test 13 Failed: read_env_var returned unexpected result: ${JSON.stringify(parsedEnv)}`);
+    }
+  } finally {
+    fs.rmSync(tmpEnvDir, { recursive: true, force: true });
+  }
+
+  console.log("✓ Test 13 Passed: Cloudflare DNS 255-byte chunking, Bash 3.2/BSD portability, provider validation, and .env parser verified.");
 
   // Test 14: Emergency Paper Printout Styles & Layout Integrity
   console.log("\n[Test 14] Emergency Paper Printout Styles & Layout Integrity");
@@ -300,6 +535,45 @@ async function runTests() {
     throw new Error("Test 15 Failed: sendWebhookNotification should not alert on FRESH vaults!");
   }
 
+  // Verify ntfy.sh, Discord, Slack, and generic webhook headers pass Node's strict Undici ByteString validation
+  const originalFetch = globalThis.fetch;
+  const dispatchedRequests = [];
+  globalThis.fetch = async (url, init) => {
+    // Constructing a real Request exercises Node/Undici's ISO-8859-1 ByteString header validation
+    const req = new Request(url, init);
+    dispatchedRequests.push({ url, headers: Object.fromEntries(req.headers.entries()), body: init.body });
+    return { ok: true, status: 200, text: async () => 'ok' };
+  };
+  try {
+    const stalePayload = {
+      status: 'STALE',
+      daysUntilStale: -12,
+      diffDays: 195,
+      staleAfterMonths: 6,
+      generatedAt: '2026-01-01T00:00:00.000Z',
+      expireDate: '2026-07-01',
+      message: 'CRITICAL: Vault is stale!'
+    };
+    const expiringPayload = { ...stalePayload, status: 'EXPIRING_SOON', daysUntilStale: 10, message: 'WARNING: Expiring soon!' };
+
+    const ntfyStale = await sendWebhookNotification(stalePayload, 'https://ntfy.sh/test-topic-12345678');
+    const ntfyExp = await sendWebhookNotification(expiringPayload, 'https://ntfy.sh/test-topic-12345678');
+    const discordRes = await sendWebhookNotification(stalePayload, 'https://discord.com/api/webhooks/123/abc');
+    const slackRes = await sendWebhookNotification(stalePayload, 'https://hooks.slack.com/services/T00/B00/XXX');
+
+    if (!ntfyStale.sent || !ntfyExp.sent || !discordRes.sent || !slackRes.sent) {
+      throw new Error(`Test 15 Failed: Expected all webhook channels to succeed, got ${JSON.stringify({ ntfyStale, ntfyExp, discordRes, slackRes })}`);
+    }
+    if (dispatchedRequests[0].headers.priority !== '5' || !dispatchedRequests[0].headers.tags.includes('rotating_light')) {
+      throw new Error('Test 15 Failed: ntfy.sh STALE headers missing expected Priority/Tags!');
+    }
+    if (dispatchedRequests[1].headers.priority !== '4') {
+      throw new Error('Test 15 Failed: ntfy.sh EXPIRING_SOON header missing Priority 4!');
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
   // Verify STALENESS_WEBHOOK_URL exists in .env.example
   if (!envExample.includes("STALENESS_WEBHOOK_URL")) {
     throw new Error("Test 15 Failed: .env.example missing STALENESS_WEBHOOK_URL!");
@@ -311,63 +585,21 @@ async function runTests() {
   if (!workflowContent.includes("STALENESS_WEBHOOK_URL") || !workflowContent.includes("--notify-webhook")) {
     throw new Error("Test 15 Failed: staleness-check.yml missing STALENESS_WEBHOOK_URL or --notify-webhook!");
   }
-  console.log("✓ Test 15 Passed: Multi-channel webhook notification logic and CI workflow configuration verified.");
+  console.log("✓ Test 15 Passed: Multi-channel webhook dispatch (incl. ntfy.sh ByteString header validation) and CI workflow verified.");
 
 
-  // Test 16: Live TOTP Generation Validation
-  console.log("\n[Test 16] Live TOTP Generation Validation");
-  
-  function base32ToBuffer(base32) {
-    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-    const cleanStr = base32.toUpperCase().replace(/=+$/, "");
-    let bits = 0;
-    let value = 0;
-    let index = 0;
-    const output = new Uint8Array((cleanStr.length * 5) / 8 | 0);
-    for (let i = 0; i < cleanStr.length; i++) {
-      const char = cleanStr[i];
-      const val = alphabet.indexOf(char);
-      if (val === -1) continue;
-      value = (value << 5) | val;
-      bits += 5;
-      if (bits >= 8) {
-        output[index++] = (value >>> (bits - 8)) & 255;
-        bits -= 8;
-      }
-    }
-    return output;
-  }
-
-  async function generateTOTP(base32Secret, epochMs = Date.now()) {
-    const keyBuffer = base32ToBuffer(base32Secret);
-    const key = await subtle.importKey(
-      "raw", keyBuffer, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]
-    );
-    const timeStep = Math.floor(epochMs / 30000);
-    const timeBuffer = new ArrayBuffer(8);
-    const timeView = new DataView(timeBuffer);
-    timeView.setUint32(4, timeStep, false);
-    const signature = await subtle.sign("HMAC", key, timeBuffer);
-    const sigView = new Uint8Array(signature);
-    const offset = sigView[sigView.length - 1] & 0x0f;
-    const code = (
-      ((sigView[offset] & 0x7f) << 24) |
-      ((sigView[offset + 1] & 0xff) << 16) |
-      ((sigView[offset + 2] & 0xff) << 8) |
-      (sigView[offset + 3] & 0xff)
-    ) % 1000000;
-    return code.toString().padStart(6, "0");
-  }
-
+  // Test 16: Live TOTP Generation Validation (executing real public/index.html generateTOTP)
+  console.log("\n[Test 16] Live TOTP Generation Validation (Real Terminal Code)");
+  const { sandboxContext: totpCtx } = createTerminalSandbox(html);
   const testSecret = "JBSWY3DPEHPK3PXP";
-  const testEpoch = 1700000000000; 
+  const testEpoch = 1700000000000;
   const expectedCode = "324550";
-  const generatedCode = await generateTOTP(testSecret, testEpoch);
-  
+  const generatedCode = await totpCtx.generateTOTP(testSecret, testEpoch);
+
   if (generatedCode !== expectedCode) {
     throw new Error(`Test 16 Failed: Expected TOTP ${expectedCode}, got ${generatedCode}`);
   }
-  console.log("✓ Test 16 Passed: TOTP Generation works successfully.");
+  console.log("✓ Test 16 Passed: Real public/index.html generateTOTP matches RFC 6238 vector.");
 
   // Test 17: Offline Vault Builder (tools/builder.html) verification
   console.log("\n[Test 17] Offline Vault Builder (tools/builder.html) Security & Parity Check");
@@ -395,7 +627,55 @@ async function runTests() {
   if (!builderHtml.includes("DEFAULT_INDEX_TEMPLATE_B64")) {
     throw new Error("Test 17 Failed: builder.html missing embedded default index.html template!");
   }
-  console.log("✓ Test 17 Passed: Offline Vault Builder integrity and security verified.");
+
+  // Execute Builder's script helpers inside a VM sandbox to verify syntax, crypto/template parity, backup code parsing, and import preservation
+  const { sandboxContext: builderCtx } = createTerminalSandbox(builderHtml);
+  if (builderCtx.normalizePassphrase("  correct   horse  battery staple  zebra  guitar ") !== "correct horse battery staple zebra guitar") {
+    throw new Error("Test 17 Failed: builder.html normalizePassphrase corrupted passphrase (template literal escaping bug)!");
+  }
+  const builderCiphertext = await builderCtx.encryptPayload(samplePayload, passphrase);
+  const crossDecrypted = await decryptPayload(builderCiphertext, passphrase);
+  if (crossDecrypted.metadata.canaryCode !== samplePayload.metadata.canaryCode) {
+    throw new Error("Test 17 Failed: builder.html encryptPayload is not cross-compatible with decryptPayload!");
+  }
+  const injectedBuilderHtml = builderCtx.injectIntoTemplate(html, builderCiphertext, samplePayload.metadata, "sos.example.com");
+  if (!injectedBuilderHtml.includes(`const EMBEDDED_CIPHERTEXT = "${builderCiphertext}";`) ||
+      !injectedBuilderHtml.includes('name="recovery-dns-domain" content="sos.example.com"')) {
+    throw new Error("Test 17 Failed: builder.html injectIntoTemplate failed to inject ciphertext or domain!");
+  }
+  const googleSpaced = builderCtx.parseBackupCodes("1. 2345 6789\n2. 3456 7890\n3. 4567 8901   4. 5678 9012");
+  if (googleSpaced.join(",") !== "23456789,34567890,45678901,56789012") {
+    throw new Error(`Test 17 Failed: parseBackupCodes broke Google 4+4 format: ${JSON.stringify(googleSpaced)}`);
+  }
+  const appleKey = builderCtx.parseBackupCodes("ABCD-EFGH-IJKL-MNOP-QRST-UVWX-YZ23");
+  if (appleKey.length !== 1 || appleKey[0] !== "ABCD-EFGH-IJKL-MNOP-QRST-UVWX-YZ23") {
+    throw new Error(`Test 17 Failed: parseBackupCodes dropped 28-char Apple recovery key: ${JSON.stringify(appleKey)}`);
+  }
+  const mixedCodes = builderCtx.parseBackupCodes("a1b2c-3d4e5, f6g7h-8i9j0\n23456789 34567890");
+  if (mixedCodes.join(",") !== "a1b2c-3d4e5,f6g7h-8i9j0,23456789,34567890") {
+    throw new Error(`Test 17 Failed: parseBackupCodes broke comma/space-separated codes: ${JSON.stringify(mixedCodes)}`);
+  }
+  const customSvcHtml = builderCtx.buildServiceOptions(['1Password', 'Bitwarden'], 'Proton Mail', { Other: 'Other / Custom' });
+  if (!customSvcHtml.includes('value="Proton Mail" selected')) {
+    throw new Error(`Test 17 Failed: buildServiceOptions clobbered custom service name: ${customSvcHtml}`);
+  }
+  // Verify addCard() normalizes legacy 'totp' -> 'totp_group', preserves unknown types as 'key_value', and keeps custom service names
+  const totpCardEl = builderCtx.addCard('totp', { id: 'legacy-totp', title: 'Legacy TOTP', service: 'GitHub', seed: 'JBSWY3DPEHPK3PXP' });
+  if (totpCardEl.dataset.type !== 'totp_group') {
+    throw new Error(`Test 17 Failed: addCard('totp') expected dataset.type 'totp_group', got '${totpCardEl.dataset.type}'`);
+  }
+  const unknownCardEl = builderCtx.addCard('custom_future_type', { id: 'future-1', title: 'Future Card', apiKey: 'secret-123' });
+  if (unknownCardEl.dataset.type !== 'key_value') {
+    throw new Error(`Test 17 Failed: addCard(unknown) expected fallback dataset.type 'key_value', got '${unknownCardEl.dataset.type}'`);
+  }
+  const customPmCardEl = builderCtx.addCard('password_manager', { id: 'pm-custom', service: 'Proton Mail', email: 'a@b.com' });
+  if (!customPmCardEl.innerHTML.includes('value="Proton Mail" selected')) {
+    throw new Error("Test 17 Failed: addCard('password_manager') did not preserve custom service 'Proton Mail' in <select>!");
+  }
+  if (!builderHtml.includes("e.target.value = ''")) {
+    throw new Error("Test 17 Failed: builder.html file inputs must reset e.target.value to allow re-importing same filename!");
+  }
+  console.log("✓ Test 17 Passed: Offline Vault Builder VM execution, crypto/template parity, backup code parser, and import preservation verified.");
 
   // Test 18: Multi-Provider Edge Security Parity (Cloudflare, Vercel, Netlify)
   console.log("\n[Test 18] Multi-Provider Edge Security Parity Verification");
@@ -456,6 +736,23 @@ async function runTests() {
   const vercelCmd = getProvider('vercel').getDeployCommand('site', { token: 'test-token' });
   if (!vercelCmd.includes('vercel') || !vercelCmd.includes('test-token')) {
     throw new Error("Test 18 Failed: Vercel deploy command generator failed!");
+  }
+
+  // Verify generated landing configs include PWA Service Worker & manifest CSP directives
+  const { generateAllConfigs } = await import('../scripts/providers/index.js');
+  const tmpProviderDir = fs.mkdtempSync(path.join(os.tmpdir(), 'idrec-providers-test-'));
+  try {
+    generateAllConfigs(tmpProviderDir, { isVault: false, hasApp: true, domain: 'idrecoverykit.com' });
+    for (const cfgFile of ['_headers', 'netlify.toml', 'vercel.json']) {
+      const content = fs.readFileSync(path.join(tmpProviderDir, cfgFile), 'utf8');
+      if (!content.includes("connect-src 'self'") ||
+          !content.includes("manifest-src 'self'") ||
+          !content.includes("worker-src 'self'")) {
+        throw new Error(`Test 18 Failed: Generated ${cfgFile} missing PWA CSP directives (connect-src 'self', manifest-src 'self', worker-src 'self')!`);
+      }
+    }
+  } finally {
+    fs.rmSync(tmpProviderDir, { recursive: true, force: true });
   }
 
   console.log("✓ Test 18 Passed: Multi-provider security headers and modular provider registry verified.");
@@ -542,34 +839,6 @@ async function runTests() {
     throw new Error("Test 19 Failed: Key-value card corrupted in transit!");
   }
 
-  // Verify legacy normalization logic parity
-  const legacySample = {
-    metadata: { canaryCode: "11223344" },
-    onePassword: { email: "test@example.com", secretKey: "KEY-123" },
-    googleBackupCodes: ["12345678", "87654321"],
-    totpSeeds: { "Google": "SECRET" },
-    notes: "Legacy test notes"
-  };
-
-  function normalize(p) {
-    const res = { ...p };
-    if (!Array.isArray(res.items)) {
-      res.items = [];
-      if (res.onePassword) res.items.push({ type: 'password_manager', email: res.onePassword.email });
-      if (res.googleBackupCodes) res.items.push({ type: 'backup_codes', codes: res.googleBackupCodes });
-      if (res.totpSeeds) res.items.push({ type: 'totp_group', seeds: res.totpSeeds });
-      if (res.notes) res.items.push({ type: 'notes', content: res.notes });
-    }
-    return res;
-  }
-
-  const normalizedLegacy = normalize(legacySample);
-  if (normalizedLegacy.items.length !== 4 ||
-      normalizedLegacy.items[0].type !== "password_manager" ||
-      normalizedLegacy.items[1].codes.length !== 2) {
-    throw new Error("Test 19 Failed: Legacy payload normalization parity check failed!");
-  }
-
   // Verify public/index.html and tools/builder.html contain card architecture components
   const publicIndexHtml = fs.readFileSync(HTML_PATH, 'utf8');
   if (!publicIndexHtml.includes('vault-cards-container') ||
@@ -587,126 +856,24 @@ async function runTests() {
     throw new Error("Test 19 Failed: tools/builder.html missing modular card builder controls!");
   }
 
-  // Execute public/index.html renderVault() in a sandboxed VM to catch any runtime ReferenceError/TypeError across all 6 card types
-  const scriptMatches = [...publicIndexHtml.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
-  const mainScript = scriptMatches.map(m => m[1]).join('\n');
-  const domElements = new Map();
-  function createMockEl(tag = 'div') {
-    const el = {
-      tagName: tag.toUpperCase(),
-      id: '',
-      className: '',
-      textContent: '',
-      value: '',
-      style: {},
-      dataset: {},
-      children: [],
-      classList: {
-        add() {},
-        remove() {},
-        toggle() {},
-        contains() { return false; }
-      },
-      appendChild(child) {
-        this.children.push(child);
-        if (child && child.id) domElements.set(child.id, child);
-        return child;
-      },
-      prepend(child) {
-        this.children.unshift(child);
-        return child;
-      },
-      removeChild() {},
-      remove() {},
-      addEventListener() {},
-      querySelector() { return createMockEl(); },
-      querySelectorAll() { return []; },
-      getAttribute() { return ''; },
-      setAttribute() {},
-      getContext() { return { clearRect() {}, fillRect() {} }; },
-      getBoundingClientRect() { return {}; },
-      scrollIntoView() {}
-    };
-    let _innerHTML = '';
-    Object.defineProperty(el, 'innerHTML', {
-      get() { return _innerHTML; },
-      set(val) {
-        _innerHTML = String(val);
-        if (_innerHTML === '') this.children = [];
-        const idMatches = [..._innerHTML.matchAll(/id=["']([^"']+)["']/g)];
-        for (const m of idMatches) {
-          if (!domElements.has(m[1])) domElements.set(m[1], createMockEl('span'));
-        }
-      }
-    });
-    return el;
-  }
+  // Execute public/index.html normalizeVaultPayload() and renderVault() in a sandboxed VM across all 6 card types
+  const { sandboxContext, sandboxDocument } = createTerminalSandbox(publicIndexHtml);
 
-  const sandboxDocument = {
-    createElement(tag) { return createMockEl(tag); },
-    getElementById(id) {
-      if (!domElements.has(id)) domElements.set(id, createMockEl('div'));
-      return domElements.get(id);
-    },
-    querySelector() { return createMockEl('meta'); },
-    querySelectorAll() { return []; },
-    addEventListener() {},
-    body: createMockEl('body')
+  const legacySample = {
+    metadata: { canaryCode: "11223344" },
+    onePassword: { email: "test@example.com", secretKey: "KEY-123" },
+    googleBackupCodes: ["12345678", "87654321"],
+    totpSeeds: { "Google": "SECRET" },
+    notes: "Legacy test notes"
   };
 
-  const sandboxSession = new Map();
-  const sandboxContext = vm.createContext({
-    window: {
-      crypto: webcrypto,
-      location: { search: '', href: 'http://localhost/' },
-      scrollTo() {},
-      addEventListener() {},
-      URL: { createObjectURL() { return ''; }, revokeObjectURL() {} }
-    },
-    document: sandboxDocument,
-    sessionStorage: {
-      getItem(k) { return sandboxSession.get(k) || null; },
-      setItem(k, v) { sandboxSession.set(k, String(v)); },
-      removeItem(k) { sandboxSession.delete(k); },
-      key(i) { return Array.from(sandboxSession.keys())[i] || null; },
-      get length() { return sandboxSession.size; }
-    },
-    navigator: { clipboard: { writeText: async () => {} } },
-    URLSearchParams,
-    URL,
-    TextEncoder,
-    TextDecoder,
-    Uint8Array,
-    Uint32Array,
-    ArrayBuffer,
-    DataView,
-    Set,
-    Map,
-    Date,
-    Math,
-    JSON,
-    String,
-    Number,
-    Boolean,
-    Array,
-    Object,
-    RegExp,
-    Error,
-    Promise,
-    atob: (b64) => Buffer.from(b64, 'base64').toString('binary'),
-    btoa: (bin) => Buffer.from(bin, 'binary').toString('base64'),
-    setTimeout: () => 1,
-    clearTimeout: () => {},
-    setInterval: () => 1,
-    clearInterval: () => {},
-    confirm: () => true,
-    alert: () => {},
-    console
-  });
-  sandboxContext.window.window = sandboxContext.window;
-  sandboxContext.window.document = sandboxDocument;
+  const normalizedLegacy = sandboxContext.normalizeVaultPayload(legacySample);
+  if (normalizedLegacy.items.length !== 4 ||
+      normalizedLegacy.items[0].type !== "password_manager" ||
+      normalizedLegacy.items[1].codes.length !== 2) {
+    throw new Error("Test 19 Failed: Real normalizeVaultPayload legacy normalization failed!");
+  }
 
-  vm.runInContext(mainScript, sandboxContext);
   sandboxContext.renderVault(decryptedModular);
   const renderedCards = sandboxDocument.getElementById('vault-cards-container').children;
   if (renderedCards.length !== 6) {
@@ -716,6 +883,11 @@ async function runTests() {
   sandboxContext.toggleCodeUsedForCard('card-gh-codes', 0, ['a1b2c3d4e5', 'f6g7h8i9j0', 'k1l2m3n4o5']);
   if (String(sandboxDocument.getElementById('rem-count-card-gh-codes').textContent) !== '2') {
     throw new Error(`Test 19 Failed: Expected backup code remaining counter to update to 2, got ${sandboxDocument.getElementById('rem-count-card-gh-codes').textContent}`);
+  }
+  // Test rendering a vault with malformed generatedAt does not throw or drop cards
+  sandboxContext.renderVault({ ...decryptedModular, metadata: { generatedAt: "invalid-date", canaryCode: "99887766" } });
+  if (sandboxDocument.getElementById('vault-cards-container').children.length !== 6) {
+    throw new Error("Test 19 Failed: renderVault failed to render cards when metadata.generatedAt was invalid!");
   }
   // Test legacy payload rendering and lockVault
   sandboxContext.renderVault(legacySample);
@@ -783,6 +955,15 @@ async function runTests() {
     const siteIndexContent = fs.readFileSync(siteIndex, 'utf8');
     if (!siteIndexContent.includes("Content-Security-Policy") || !siteIndexContent.includes("default-src 'none'")) {
       throw new Error("Test 20 Failed: idrecoverykit-site index.html missing strict CSP!");
+    }
+    const siteAppContent = fs.readFileSync(siteApp, 'utf8');
+    if (siteAppContent !== test20BuilderHtml) {
+      throw new Error("Test 20 Failed: idrecoverykit-site/app/index.html is out of sync with tools/builder.html!");
+    }
+    const coreBaseProvider = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'providers', 'base-provider.js'), 'utf8');
+    const siteBaseProvider = fs.readFileSync(path.join(SIBLING_SITE_REPO, 'scripts', 'providers', 'base-provider.js'), 'utf8');
+    if (coreBaseProvider !== siteBaseProvider) {
+      throw new Error("Test 20 Failed: idrecoverykit-site/scripts/providers/base-provider.js is out of sync with core!");
     }
   }
 

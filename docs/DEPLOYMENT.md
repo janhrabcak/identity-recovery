@@ -39,10 +39,10 @@ npx github:janhrabcak/identity-recovery payload.json --provider cloudflare --pro
 ```
 
 **What happens automatically:**
-1. Derives PBKDF2-600k + AES-GCM-256 keys and builds the recovery terminal HTML.
-2. Runs all 20 automated cryptographic and security verification tests.
+1. Validates the target provider (`cloudflare`, `netlify`, or `vercel`) and derives PBKDF2-600k + AES-GCM-256 keys to build the recovery terminal HTML.
+2. Round-trip verifies decryption of the freshly generated HTML artifact and runs all 20 automated cryptographic and security verification tests.
 3. Uploads directly to Cloudflare Pages edge via Wrangler API without committing ciphertext to Git.
-4. Synchronizes your secondary Cloudflare DNS TXT dead-drop record (if `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_API_TOKEN` are set).
+4. Synchronizes your secondary Cloudflare DNS TXT dead-drop record—automatically chunked into RFC 1035 255-byte quoted strings (if `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_API_TOKEN` are set).
 5. Prompts to securely shred the plaintext `payload.json` on disk.
 
 ### Method C: Local Deployment Script (`scripts/deploy.sh`)

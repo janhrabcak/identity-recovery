@@ -2350,19 +2350,21 @@ var qrcodegen;
       canaryEl.textContent = canaryCode;
       staleLimitEl.textContent = `${staleAfterMonths} Months`;
 
-      if (!generatedAtStr) {
+      const genDate = generatedAtStr ? new Date(generatedAtStr) : null;
+      if (!genDate || Number.isNaN(genDate.getTime())) {
         bannerEl.className = "banner banner-expiring";
         badgeEl.className = "banner-badge badge-expiring";
         badgeEl.textContent = "Unknown Age";
         iconEl.textContent = "⚠️";
-        headlineEl.textContent = "Vault Generation Date Missing";
-        messageEl.textContent = "No generation timestamp found in payload metadata. Treat codes with caution.";
-        genAtEl.textContent = "Unknown";
+        headlineEl.textContent = generatedAtStr ? "Vault Generation Date Invalid" : "Vault Generation Date Missing";
+        messageEl.textContent = generatedAtStr
+          ? "Generation timestamp in payload metadata is invalid. Treat codes with caution."
+          : "No generation timestamp found in payload metadata. Treat codes with caution.";
+        genAtEl.textContent = generatedAtStr ? "Invalid" : "Unknown";
         ageEl.textContent = "Unknown";
         return;
       }
 
-      const genDate = new Date(generatedAtStr);
       const now = new Date();
       
       genAtEl.textContent = genDate.toISOString().replace("T", " ").substring(0, 19) + " UTC";

@@ -37,24 +37,47 @@ elif [[ -f "$REPO_ROOT/.env" ]]; then
   ENV_FILE="$REPO_ROOT/.env"
 fi
 
+# Portable .env value reader (Bash 3.2 / BSD grep / GNU grep / CRLF safe)
+read_env_var() {
+  local key="$1"
+  local file="$2"
+  local raw
+  raw=$(grep -E "^[[:space:]]*${key}=" "$file" | tail -n 1 || true)
+  [[ -z "$raw" ]] && return 0
+  raw="${raw#*=}"
+  raw="${raw//$'\r'/}"
+  raw="${raw#"${raw%%[![:space:]]*}"}"
+  if [[ "$raw" == \"*\"* ]]; then
+    raw="${raw#\"}"
+    raw="${raw%%\"*}"
+  elif [[ "$raw" == \'*\'* ]]; then
+    raw="${raw#\'}"
+    raw="${raw%%\'*}"
+  else
+    raw="${raw%%#*}"
+    raw="${raw%"${raw##*[![:space:]]}"}"
+  fi
+  printf '%s' "$raw"
+}
+
 if [[ -n "$ENV_FILE" ]]; then
-  DEPLOY_PROVIDER_ENV=$(grep -E '^\s*DEPLOY_PROVIDER=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
-  RECOVERY_DOMAIN_ENV=$(grep -E '^\s*RECOVERY_DOMAIN=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
+  DEPLOY_PROVIDER_ENV=$(read_env_var DEPLOY_PROVIDER "$ENV_FILE")
+  RECOVERY_DOMAIN_ENV=$(read_env_var RECOVERY_DOMAIN "$ENV_FILE")
   
   # Cloudflare
-  CLOUDFLARE_API_TOKEN_ENV=$(grep -E '^\s*CLOUDFLARE_API_TOKEN=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
-  CLOUDFLARE_ZONE_ID_ENV=$(grep -E '^\s*CLOUDFLARE_ZONE_ID=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
-  CLOUDFLARE_PAGES_PROJECT_ENV=$(grep -E '^\s*CLOUDFLARE_PAGES_PROJECT=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
-  CLOUDFLARE_ACCOUNT_ID_ENV=$(grep -E '^\s*CLOUDFLARE_ACCOUNT_ID=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
+  CLOUDFLARE_API_TOKEN_ENV=$(read_env_var CLOUDFLARE_API_TOKEN "$ENV_FILE")
+  CLOUDFLARE_ZONE_ID_ENV=$(read_env_var CLOUDFLARE_ZONE_ID "$ENV_FILE")
+  CLOUDFLARE_PAGES_PROJECT_ENV=$(read_env_var CLOUDFLARE_PAGES_PROJECT "$ENV_FILE")
+  CLOUDFLARE_ACCOUNT_ID_ENV=$(read_env_var CLOUDFLARE_ACCOUNT_ID "$ENV_FILE")
 
   # Netlify
-  NETLIFY_SITE_ID_ENV=$(grep -E '^\s*NETLIFY_SITE_ID=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
-  NETLIFY_AUTH_TOKEN_ENV=$(grep -E '^\s*NETLIFY_AUTH_TOKEN=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
+  NETLIFY_SITE_ID_ENV=$(read_env_var NETLIFY_SITE_ID "$ENV_FILE")
+  NETLIFY_AUTH_TOKEN_ENV=$(read_env_var NETLIFY_AUTH_TOKEN "$ENV_FILE")
 
   # Vercel
-  VERCEL_TOKEN_ENV=$(grep -E '^\s*VERCEL_TOKEN=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
-  VERCEL_ORG_ID_ENV=$(grep -E '^\s*VERCEL_ORG_ID=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
-  VERCEL_PROJECT_ID_ENV=$(grep -E '^\s*VERCEL_PROJECT_ID=' "$ENV_FILE" | cut -d'=' -f2- | tr -d '"'\'' ' || true)
+  VERCEL_TOKEN_ENV=$(read_env_var VERCEL_TOKEN "$ENV_FILE")
+  VERCEL_ORG_ID_ENV=$(read_env_var VERCEL_ORG_ID "$ENV_FILE")
+  VERCEL_PROJECT_ID_ENV=$(read_env_var VERCEL_PROJECT_ID "$ENV_FILE")
 fi
 
 # Detect from index.html meta tag if not in environment
@@ -158,8 +181,17 @@ if [[ ! -f "$PAYLOAD_FILE" && -f "$CALLER_CWD/$PAYLOAD_FILE" ]]; then
   PAYLOAD_FILE="$CALLER_CWD/$PAYLOAD_FILE"
 fi
 
-# Normalize provider name
-DEPLOY_PROVIDER=$(echo "$DEPLOY_PROVIDER" | tr '[:upper:]' '[:lower:]')
+# Normalize and validate provider name
+DEPLOY_PROVIDER=$(printf '%s' "$DEPLOY_PROVIDER" | tr '[:upper:]' '[:lower:]')
+DEPLOY_PROVIDER_UPPER=$(printf '%s' "$DEPLOY_PROVIDER" | tr '[:lower:]' '[:upper:]')
+
+case "$DEPLOY_PROVIDER" in
+  cloudflare|netlify|vercel) ;;
+  *)
+    echo -e "\033[0;31m✗ Error: Unsupported provider '${DEPLOY_PROVIDER}'. Valid providers: cloudflare, netlify, vercel.\033[0m" >&2
+    exit 1
+    ;;
+esac
 
 # Determine deployment strategy
 if [[ "$FORCE_GIT_DEPLOY" == "true" ]]; then
@@ -199,7 +231,7 @@ echo -e "${C_RESET}"
 
 if [[ "$DEPLOY_MODE" == "DIRECT_UPLOAD" ]]; then
   echo -e "${C_GREEN}🚀 Deployment Mode: Direct Edge Upload (Zero Git Secrets)${C_RESET}"
-  echo -e "   Target Provider: ${C_BOLD}${DEPLOY_PROVIDER^^}${C_RESET}"
+  echo -e "   Target Provider: ${C_BOLD}${DEPLOY_PROVIDER_UPPER}${C_RESET}"
   if [[ "$DEPLOY_PROVIDER" == "cloudflare" ]]; then
     echo -e "   Cloudflare Project: ${C_BOLD}${CLOUDFLARE_PAGES_PROJECT}${C_RESET}\n"
   elif [[ "$DEPLOY_PROVIDER" == "netlify" ]]; then
@@ -209,7 +241,7 @@ if [[ "$DEPLOY_MODE" == "DIRECT_UPLOAD" ]]; then
   fi
 else
   echo -e "${C_YELLOW}📦 Deployment Mode: Git Push (Commits public/index.html to origin main)${C_RESET}"
-  echo -e "   Provider: ${C_BOLD}${DEPLOY_PROVIDER^^}${C_RESET}"
+  echo -e "   Provider: ${C_BOLD}${DEPLOY_PROVIDER_UPPER}${C_RESET}"
   echo -e "   Tip: Configure provider credentials in .env to deploy without Git tracking.\n"
 fi
 
@@ -276,9 +308,9 @@ while true; do
     continue
   fi
 
-  ENTROPY_CHECK=$(node -e "
+  ENTROPY_CHECK=$(ENCRYPT_PASSPHRASE="$PASSPHRASE" node -e "
     import('./scripts/encrypt.js').then(m => {
-      const res = m.evaluatePassphraseEntropy(process.argv[1]);
+      const res = m.evaluatePassphraseEntropy(process.env.ENCRYPT_PASSPHRASE);
       if (!res.valid) {
         console.error(res.reason);
         process.exit(1);
@@ -288,7 +320,7 @@ while true; do
       console.error('Failed to load encrypt.js:', e.message);
       process.exit(1);
     });
-  " "$PASSPHRASE" 2>&1) || ENTROPY_STATUS=$?
+  " 2>&1) || ENTROPY_STATUS=$?
 
   if [[ "${ENTROPY_STATUS:-0}" -ne 0 ]]; then
     echo -e "${C_RED}✗ Passphrase Entropy Error: ${ENTROPY_CHECK}${C_RESET}"
@@ -338,7 +370,30 @@ fi
 # ------------------------------------------------------------------------------
 # 4. Verification & Integrity Tests
 # ------------------------------------------------------------------------------
-echo -e "${C_BOLD}[4/7] Running test suite verification...${C_RESET}"
+echo -e "${C_BOLD}[4/7] Running test suite & artifact round-trip verification...${C_RESET}"
+if [[ "$DEPLOY_MODE" == "DIRECT_UPLOAD" ]]; then
+  VERIFY_HTML_TARGET="$DEPLOY_DIR/index.html"
+else
+  VERIFY_HTML_TARGET="public/index.html"
+fi
+
+ENCRYPT_PASSPHRASE="$PASSPHRASE" node -e "
+  const fs = await import('node:fs');
+  const { decryptPayload } = await import('./scripts/encrypt.js');
+  const html = fs.readFileSync(process.argv[1], 'utf8');
+  const match = html.match(/const\s+EMBEDDED_CIPHERTEXT\s*=\s*\"([^\"]+)\";/);
+  if (!match || !match[1]) {
+    console.error('Error: EMBEDDED_CIPHERTEXT missing or empty in ' + process.argv[1]);
+    process.exit(1);
+  }
+  const decrypted = await decryptPayload(match[1], process.env.ENCRYPT_PASSPHRASE);
+  if (!decrypted || typeof decrypted !== 'object') {
+    console.error('Error: Decrypted vault artifact is not a valid object.');
+    process.exit(1);
+  }
+" "$VERIFY_HTML_TARGET"
+echo -e "${C_GREEN}✓ Round-trip decryption verified for ${VERIFY_HTML_TARGET}.${C_RESET}"
+
 node tests/test-suite.js
 echo -e "${C_GREEN}✓ Test suite passed completely.${C_RESET}\n"
 
@@ -346,7 +401,7 @@ echo -e "${C_GREEN}✓ Test suite passed completely.${C_RESET}\n"
 # 5. Deployment Execution
 # ------------------------------------------------------------------------------
 if [[ "$DEPLOY_MODE" == "DIRECT_UPLOAD" ]]; then
-  echo -e "${C_BOLD}[5/7] Deploying directly to ${DEPLOY_PROVIDER^^} edge...${C_RESET}"
+  echo -e "${C_BOLD}[5/7] Deploying directly to ${DEPLOY_PROVIDER_UPPER} edge...${C_RESET}"
 
   if [[ "$DEPLOY_PROVIDER" == "cloudflare" ]]; then
     echo -e "Uploading to Cloudflare Pages project: ${C_CYAN}${CLOUDFLARE_PAGES_PROJECT}${C_RESET}..."
@@ -381,7 +436,7 @@ if [[ "$DEPLOY_MODE" == "DIRECT_UPLOAD" ]]; then
     npx --yes vercel deploy "$DEPLOY_DIR" --prod --yes
   fi
   
-  echo -e "${C_GREEN}✓ Successfully published directly to ${DEPLOY_PROVIDER^^} edge!${C_RESET}\n"
+  echo -e "${C_GREEN}✓ Successfully published directly to ${DEPLOY_PROVIDER_UPPER} edge!${C_RESET}\n"
 
   echo -e "${C_BOLD}[6/7] Auditing Git cleanliness...${C_RESET}"
   echo -e "${C_GREEN}✓ Zero Git Persistence: No commits were created and Git is 100% clean.${C_RESET}\n"
@@ -422,7 +477,7 @@ else
     git commit -m "vault: rotate encrypted recovery payload ($TIMESTAMP)"
     git push origin main
     echo -e "${C_GREEN}✓ Successfully pushed to GitHub main branch.${C_RESET}"
-    echo -e "${C_GREEN}✓ ${DEPLOY_PROVIDER^^} Edge deployment automatically triggered!${C_RESET}\n"
+    echo -e "${C_GREEN}✓ ${DEPLOY_PROVIDER_UPPER} Edge deployment automatically triggered!${C_RESET}\n"
   fi
 fi
 
@@ -460,8 +515,9 @@ if [[ -n "$B64_CIPHERTEXT" ]]; then
     echo -e "\n${C_CYAN}${C_BOLD}Synchronizing Cloudflare DNS TXT Dead-Drop (${RECOVERY_DOMAIN})...${C_RESET}"
     
     # Query existing TXT record ID
+    ENCODED_DOMAIN=$(node -e "console.log(encodeURIComponent(process.argv[1]))" "$RECOVERY_DOMAIN")
     CF_QUERY_RES=$(curl -s -X GET \
-      "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/dns_records?type=TXT&name=${RECOVERY_DOMAIN}" \
+      "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/dns_records?type=TXT&name=${ENCODED_DOMAIN}" \
       -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
       -H "Content-Type: application/json" || true)
 
@@ -474,15 +530,19 @@ if [[ -n "$B64_CIPHERTEXT" ]]; then
       } catch (e) {}
     " "$CF_QUERY_RES")
 
-    RECORD_PAYLOAD=$(node -e "
+    # Format TXT record content into RFC 1035 quoted 255-byte chunks for Cloudflare API
+    RECORD_PAYLOAD=$(B64_CIPHERTEXT="$B64_CIPHERTEXT" node -e "
+      const raw = process.env.B64_CIPHERTEXT || '';
+      const chunks = raw.match(/.{1,255}/g) || [];
+      const txtContent = chunks.map(c => '\"' + c + '\"').join(' ');
       console.log(JSON.stringify({
         type: 'TXT',
         name: process.argv[1],
-        content: process.argv[2],
+        content: txtContent,
         ttl: 120,
         comment: 'Cold-Start Identity Recovery Dead-Drop (Automated by deploy.sh)'
       }));
-    " "$RECOVERY_DOMAIN" "$B64_CIPHERTEXT")
+    " "$RECOVERY_DOMAIN")
 
     if [[ -n "$EXISTING_RECORD_ID" ]]; then
       # Update existing record

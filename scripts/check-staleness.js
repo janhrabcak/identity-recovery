@@ -83,6 +83,18 @@ export function evaluateVaultFreshness(htmlContent, htmlFilePath = null) {
   }
 
   const genDate = new Date(generatedAtStr);
+  if (Number.isNaN(genDate.getTime())) {
+    return {
+      status: 'UNKNOWN',
+      generatedAt: null,
+      staleAfterMonths,
+      diffDays: 0,
+      diffMonths: 0,
+      daysUntilStale: 0,
+      expireDate: null,
+      message: `Invalid generation timestamp in metadata: "${generatedAtStr}".`
+    };
+  }
   const diffMs = now.getTime() - genDate.getTime();
   const diffDays = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
   const diffMonths = +(diffDays / 30.4375).toFixed(1);
@@ -245,7 +257,7 @@ export async function sendWebhookNotification(result, webhookUrl = process.env.S
     reqInit = {
       method: 'POST',
       headers: {
-        'Title': isStale ? `🚨 Vault is STALE (Expired ${expireDate})` : `⏳ Vault expiring in ${daysUntilStale} days`,
+        'Title': isStale ? `Vault is STALE (Expired ${expireDate})` : `Vault expiring in ${daysUntilStale} days`,
         'Priority': isStale ? '5' : '4',
         'Tags': isStale ? 'rotating_light,skull,lock' : 'hourglass,warning,key'
       },
