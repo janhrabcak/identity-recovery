@@ -2,7 +2,7 @@
  * Cloudflare Pages Hosting Provider Module
  */
 
-import { BaseProvider, SECURITY_HEADERS } from './base-provider.js';
+import { BaseProvider, SECURITY_HEADERS, shellQuote } from './base-provider.js';
 
 export class CloudflareProvider extends BaseProvider {
   constructor() {
@@ -60,7 +60,7 @@ export class CloudflareProvider extends BaseProvider {
   getDeployCommand(targetDir, options = {}) {
     const projectName = options.projectName || options.project || 'idrecoverykit';
     const branch = options.branch || 'main';
-    return `npx --yes wrangler pages deploy "${targetDir}" --project-name="${projectName}" --branch="${branch}" --commit-dirty=true`;
+    return `npx --yes wrangler pages deploy ${shellQuote(targetDir)} --project-name=${shellQuote(projectName)} --branch=${shellQuote(branch)} --commit-dirty=true`;
   }
 }
 

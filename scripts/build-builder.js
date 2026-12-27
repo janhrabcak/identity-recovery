@@ -34,7 +34,7 @@ const BUILDER_HTML = String.raw`<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none';">
   <title>Cold-Start Recovery Vault Builder | Studio Workspace</title>
   <style>
     :root {
@@ -1274,6 +1274,8 @@ const IV_BYTES = 12;
 // Runtime generated state
 let generatedCiphertextB64 = null;
 let generatedHtml = null;
+let copiedDuringSession = false;
+const PUBLIC_SAMPLE_PASSPHRASE = 'correct horse battery staple zebra guitar';
 
 // Studio Workspace active state
 let activeSection = 'passphrase';
@@ -1287,8 +1289,17 @@ function showToast(msg) {
 }
 
 function copyText(text) {
+  copiedDuringSession = true;
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(function() { showToast('Copied to clipboard!'); });
+    navigator.clipboard.writeText(text).then(function() { showToast('Copied to clipboard!'); }).catch(function() {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Copied to clipboard!');
+    });
   } else {
     const ta = document.createElement('textarea');
     ta.value = text;
@@ -1381,13 +1392,24 @@ function updatePassphraseUI() {
   }
 }
 
+function secureRandomInt(max) {
+  if (!Number.isInteger(max) || max <= 0 || max > 0x100000000) {
+    throw new RangeError('Invalid random upper bound');
+  }
+  const limit = Math.floor(0x100000000 / max) * max;
+  const buf = new Uint32Array(1);
+  let val;
+  do {
+    window.crypto.getRandomValues(buf);
+    val = buf[0];
+  } while (val >= limit);
+  return val % max;
+}
+
 function generateDiceware() {
   const words = [];
-  const randomIndices = new Uint32Array(6);
-  window.crypto.getRandomValues(randomIndices);
   for (let i = 0; i < 6; i++) {
-    const idx = randomIndices[i] % DICEWARE_WORDS.length;
-    words.push(DICEWARE_WORDS[idx]);
+    words.push(DICEWARE_WORDS[secureRandomInt(DICEWARE_WORDS.length)]);
   }
   const phrase = words.join(' ');
   document.getElementById('passphrase').value = phrase;
@@ -2241,13 +2263,11 @@ function normalizeVaultPayload(payload) {
 }
 
 function generateCanaryCode() {
-  const arr = new Uint32Array(1);
-  window.crypto.getRandomValues(arr);
-  const code = (arr[0] % 90000000 + 10000000).toString();
+  const code = (secureRandomInt(90000000) + 10000000).toString();
   document.getElementById('canary-code').value = code;
 }
 
-function loadSampleData() {
+function loadSampleData(isInitialLoad) {
   const container = document.getElementById('cards-container');
   container.innerHTML = '';
 
@@ -2283,17 +2303,19 @@ function loadSampleData() {
   });
 
   document.getElementById('recovery-domain').value = 'recovery.yourdomain.com';
-  document.getElementById('canary-code').value = '12345678';
-  document.getElementById('stale-months').value = '6';
-
-  if (!document.getElementById('passphrase').value) {
-    document.getElementById('passphrase').value = 'correct horse battery staple zebra guitar';
+  if (!document.getElementById('canary-code').value.trim()) {
+    generateCanaryCode();
   }
+  document.getElementById('stale-months').value = '6';
   updatePassphraseUI();
   
-  const first = document.querySelector('#cards-container .card-item');
-  if (first) selectSection(first.dataset.id);
-  showToast('Loaded sample credential cards!');
+  if (isInitialLoad !== true) {
+    const first = document.querySelector('#cards-container .card-item');
+    if (first) selectSection(first.dataset.id);
+    showToast('Loaded sample credential cards! Remember to generate a unique passphrase.');
+  } else {
+    selectSection('passphrase');
+  }
 }
 
 function clearAll(skipConfirm) {
@@ -2314,26 +2336,30 @@ async function deriveKey(passphrase, salt, usages) {
   const normalized = normalizePassphrase(passphrase);
   const passphraseBytes = enc.encode(normalized);
 
-  const keyMaterial = await window.crypto.subtle.importKey(
-    'raw',
-    passphraseBytes,
-    { name: 'PBKDF2' },
-    false,
-    ['deriveKey']
-  );
+  try {
+    const keyMaterial = await window.crypto.subtle.importKey(
+      'raw',
+      passphraseBytes,
+      { name: 'PBKDF2' },
+      false,
+      ['deriveKey']
+    );
 
-  return await window.crypto.subtle.deriveKey(
-    {
-      name: 'PBKDF2',
-      salt: salt,
-      iterations: PBKDF2_ITERATIONS,
-      hash: 'SHA-256'
-    },
-    keyMaterial,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    usages
-  );
+    return await window.crypto.subtle.deriveKey(
+      {
+        name: 'PBKDF2',
+        salt: salt,
+        iterations: PBKDF2_ITERATIONS,
+        hash: 'SHA-256'
+      },
+      keyMaterial,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      usages
+    );
+  } finally {
+    passphraseBytes.fill(0);
+  }
 }
 
 async function encryptPayload(payloadObj, passphrase) {
@@ -2447,6 +2473,12 @@ async function handleBuildVault() {
   const entropy = evaluatePassphraseEntropy(pass);
   if (!entropy.valid) {
     alert('Passphrase error: ' + entropy.reason);
+    selectSection('passphrase');
+    document.getElementById('passphrase').focus();
+    return;
+  }
+  if (entropy.normalized && entropy.normalized.toLowerCase() === PUBLIC_SAMPLE_PASSPHRASE) {
+    alert('Security Error: Do not encrypt a recovery vault with the public example passphrase. Please generate or enter a unique 6-word Diceware passphrase.');
     selectSection('passphrase');
     document.getElementById('passphrase').focus();
     return;
@@ -2663,8 +2695,25 @@ document.addEventListener('DOMContentLoaded', function() {
     if (!confirm('This will wipe all generated ciphertext and sensitive fields from browser memory. Proceed?')) return;
     generatedCiphertextB64 = null;
     generatedHtml = null;
+    activeTemplate = null;
     document.getElementById('dns-record-value').innerText = '';
+    document.getElementById('recovery-domain').value = 'recovery.yourdomain.com';
+    const domainStatus = document.getElementById('sidebar-domain-status');
+    if (domainStatus) domainStatus.innerText = 'recovery.yourdomain.com';
+    document.getElementById('stale-months').value = '6';
+    const tplStatus = document.getElementById('template-status');
+    if (tplStatus) {
+      tplStatus.innerText = '✓ Default Embedded';
+      tplStatus.className = 'badge badge-green';
+    }
+    const passEl = document.getElementById('passphrase');
+    if (passEl) passEl.type = 'password';
+    if (copiedDuringSession && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(' ').catch(function() {});
+      copiedDuringSession = false;
+    }
     clearAll(true);
+    generateCanaryCode();
     document.getElementById('view-deploy').style.display = 'none';
     document.getElementById('view-form').style.display = 'block';
     showToast('Memory purged.');
@@ -2672,7 +2721,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   generateCanaryCode();
   updatePassphraseUI();
-  loadSampleData();
+  loadSampleData(true);
 });
 </script>
 </body>

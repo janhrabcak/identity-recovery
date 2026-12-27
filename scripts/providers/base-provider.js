@@ -7,6 +7,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/**
+ * Safely POSIX-quotes an argument for shell command generation.
+ * Neutralizes double-quotes, backticks, command substitutions, and whitespace.
+ * @param {string} value
+ * @returns {string}
+ */
+export function shellQuote(value) {
+  return `'${String(value).replace(/'/g, `'\\''`)}'`;
+}
+
 export const SECURITY_HEADERS = {
   cspLanding: "default-src 'none'; connect-src 'self' https://cloudflare-dns.com https://dns.google; manifest-src 'self'; worker-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data: https:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none';",
   // CSP for encrypted vaults (strict data: only, zero external images)

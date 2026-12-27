@@ -2,7 +2,7 @@
  * Netlify Hosting Provider Module
  */
 
-import { BaseProvider, SECURITY_HEADERS } from './base-provider.js';
+import { BaseProvider, SECURITY_HEADERS, shellQuote } from './base-provider.js';
 
 export class NetlifyProvider extends BaseProvider {
   constructor() {
@@ -52,15 +52,12 @@ export class NetlifyProvider extends BaseProvider {
   }
 
   getDeployCommand(targetDir, options = {}) {
-    let cmd = `npx --yes netlify-cli deploy --dir="${targetDir}" --prod`;
+    // Pass NETLIFY_AUTH_TOKEN via environment variable — never embed auth tokens in CLI argv
+    let cmd = `npx --yes netlify-cli deploy --dir=${shellQuote(targetDir)} --prod`;
     const siteId = options.siteId || options.site || process.env.NETLIFY_SITE_ID;
-    const authToken = options.authToken || options.auth || process.env.NETLIFY_AUTH_TOKEN;
 
     if (siteId) {
-      cmd += ` --site="${siteId}"`;
-    }
-    if (authToken) {
-      cmd += ` --auth="${authToken}"`;
+      cmd += ` --site=${shellQuote(siteId)}`;
     }
     return cmd;
   }

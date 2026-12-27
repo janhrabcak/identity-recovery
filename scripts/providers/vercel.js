@@ -2,7 +2,7 @@
  * Vercel Hosting Provider Module
  */
 
-import { BaseProvider, SECURITY_HEADERS } from './base-provider.js';
+import { BaseProvider, SECURITY_HEADERS, shellQuote } from './base-provider.js';
 
 export class VercelProvider extends BaseProvider {
   constructor() {
@@ -62,12 +62,8 @@ export class VercelProvider extends BaseProvider {
   }
 
   getDeployCommand(targetDir, options = {}) {
-    let cmd = `npx --yes vercel deploy "${targetDir}" --prod --yes`;
-    const token = options.token || process.env.VERCEL_TOKEN;
-    if (token) {
-      cmd += ` --token="${token}"`;
-    }
-    return cmd;
+    // Pass VERCEL_TOKEN via environment variable — never embed tokens in CLI argv
+    return `npx --yes vercel deploy ${shellQuote(targetDir)} --prod --yes`;
   }
 }
 

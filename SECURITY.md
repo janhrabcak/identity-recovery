@@ -24,9 +24,9 @@ We will acknowledge receipt within 48 hours and coordinate remediation before pu
 |---|---|
 | **Cipher** | AES-GCM-256 (NIST SP 800-38D, 12-byte IV, 16-byte authentication tag) |
 | **KDF** | PBKDF2 with HMAC-SHA-256, 600,000 iterations (OWASP password storage guidelines) |
-| **Passphrase** | 6-word Diceware passphrase (~77.5 bits entropy, 7,776-word EFF list) with NFKC normalization |
-| **Network Boundaries** | Strict Content Security Policy (`default-src 'none'`), zero external dependencies |
-| **Memory Sanitation** | Ephemeral DOM lifecycle, 45s clipboard auto-scrubbing, panic lock keybind (`Esc` x 3) |
+| **Passphrase** | 6-word Diceware passphrase (~77.5 bits entropy, 7,776-word EFF list, unbiased rejection sampling / `crypto.randomInt`) with NFKC normalization |
+| **Network Boundaries** | Strict Content Security Policy (`default-src 'none'`, `object-src 'none'`), zero external dependencies |
+| **Memory & CLI Sanitation** | Immediate `passphraseBytes` zero-fill, ephemeral DOM lifecycle, 45s & `pagehide` clipboard auto-scrubbing, unlocked-only panic lock (`Esc` x 3), env-only CLI/provider secrets |
 
 ---
 

@@ -1,4 +1,6 @@
-import { encryptPayload, decryptPayload, createSamplePayload, normalizePassphrase, evaluatePassphraseEntropy } from '../scripts/encrypt.js';
+import { encryptPayload, decryptPayload, createSamplePayload, normalizePassphrase, evaluatePassphraseEntropy, promptUser } from '../scripts/encrypt.js';
+import { generateDiceware as cliGenerateDiceware } from '../scripts/cli.js';
+import { EventEmitter } from 'node:events';
 import { webcrypto } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -20,6 +22,10 @@ function createTerminalSandbox(htmlContent, { fetchImpl } = {}) {
   const scriptMatches = [...htmlContent.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
   const mainScript = scriptMatches.map(m => m[1]).join('\n');
   const domElements = new Map();
+  const windowListeners = new Map();
+  const docListeners = new Map();
+  const clipboardWrites = [];
+  const alerts = [];
 
   function createMockEl(tag = 'div') {
     const el = {
@@ -28,6 +34,7 @@ function createTerminalSandbox(htmlContent, { fetchImpl } = {}) {
       className: '',
       textContent: '',
       value: '',
+      type: 'text',
       style: {},
       dataset: {},
       children: [],
@@ -88,7 +95,11 @@ function createTerminalSandbox(htmlContent, { fetchImpl } = {}) {
       return createMockEl('meta');
     },
     querySelectorAll() { return []; },
-    addEventListener() {},
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
+    },
+    hasFocus() { return true; },
     body: createMockEl('body')
   };
 
@@ -98,7 +109,10 @@ function createTerminalSandbox(htmlContent, { fetchImpl } = {}) {
       crypto: webcrypto,
       location: { search: '', href: 'http://localhost/' },
       scrollTo() {},
-      addEventListener() {},
+      addEventListener(type, fn) {
+        if (!windowListeners.has(type)) windowListeners.set(type, []);
+        windowListeners.get(type).push(fn);
+      },
       URL: { createObjectURL() { return ''; }, revokeObjectURL() {} }
     },
     document: sandboxDocument,
@@ -109,7 +123,11 @@ function createTerminalSandbox(htmlContent, { fetchImpl } = {}) {
       key(i) { return Array.from(sandboxSession.keys())[i] || null; },
       get length() { return sandboxSession.size; }
     },
-    navigator: { clipboard: { writeText: async () => {} } },
+    navigator: {
+      clipboard: {
+        writeText: async (text) => { clipboardWrites.push(text); }
+      }
+    },
     fetch: fetchImpl || (async () => { throw new Error('Unexpected fetch'); }),
     encodeURIComponent,
     URLSearchParams,
@@ -132,6 +150,7 @@ function createTerminalSandbox(htmlContent, { fetchImpl } = {}) {
     Object,
     RegExp,
     Error,
+    RangeError,
     Promise,
     atob: (b64) => Buffer.from(b64, 'base64').toString('binary'),
     btoa: (bin) => Buffer.from(bin, 'binary').toString('base64'),
@@ -140,14 +159,14 @@ function createTerminalSandbox(htmlContent, { fetchImpl } = {}) {
     setInterval: () => 1,
     clearInterval: () => {},
     confirm: () => true,
-    alert: () => {},
+    alert: (msg) => { alerts.push(String(msg)); },
     console
   });
   sandboxContext.window.window = sandboxContext.window;
   sandboxContext.window.document = sandboxDocument;
 
   vm.runInContext(mainScript, sandboxContext);
-  return { sandboxContext, sandboxDocument };
+  return { sandboxContext, sandboxDocument, sandboxSession, windowListeners, docListeners, clipboardWrites, alerts };
 }
 
 async function runTests() {
@@ -384,7 +403,39 @@ async function runTests() {
   if (!allowedCiphertext) {
     throw new Error("Test 10 Failed: encryptPayload failed with allowLowEntropy: true");
   }
-  console.log("✓ Test 10 Passed: Diceware entropy validation correctly enforced and overrideable.");
+
+  // Verify unbiased CLI Diceware generator and masked TTY prompt (no plaintext echo + raw mode restored)
+  const generatedPhrase = cliGenerateDiceware();
+  const generatedEval = evaluatePassphraseEntropy(generatedPhrase);
+  if (!generatedEval.valid || generatedEval.wordCount !== 6) {
+    throw new Error(`Test 10 Failed: cli.js generateDiceware() produced invalid phrase: ${generatedPhrase}`);
+  }
+  const cliSource = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'cli.js'), 'utf8');
+  if (!cliSource.includes('randomInt') || cliSource.includes('% DICEWARE_WORDS.length') || !cliSource.includes('Confirm 6-word Diceware passphrase')) {
+    throw new Error("Test 10 Failed: scripts/cli.js must use unbiased crypto.randomInt and confirm custom passphrases!");
+  }
+  const encryptSource = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'encrypt.js'), 'utf8');
+  if (!encryptSource.includes('passphraseBytes.fill(0)')) {
+    throw new Error("Test 10 Failed: scripts/encrypt.js must zero-fill passphraseBytes after importKey!");
+  }
+
+  // Test promptUser masked TTY handling: no plaintext echo, backspace works, raw mode restored
+  const mockStdin = new EventEmitter();
+  mockStdin.isTTY = true;
+  mockStdin.isRaw = false;
+  const rawModeCalls = [];
+  mockStdin.setRawMode = (v) => { mockStdin.isRaw = v; rawModeCalls.push(v); };
+  mockStdin.resume = () => {};
+  mockStdin.pause = () => {};
+  let stdoutCaptured = '';
+  const mockStdout = { write: (chunk) => { stdoutCaptured += chunk; } };
+  const promptPromise = promptUser('Secret: ', true, { input: mockStdin, output: mockStdout });
+  mockStdin.emit('data', Buffer.from('mysecrx\x7fet\r', 'utf8'));
+  const promptedSecret = await promptPromise;
+  if (promptedSecret !== 'mysecret' || stdoutCaptured.includes('mysecret') || rawModeCalls.join(',') !== 'true,false') {
+    throw new Error(`Test 10 Failed: promptUser masked TTY check failed (got=${promptedSecret}, out=${JSON.stringify(stdoutCaptured)}, raw=${rawModeCalls})`);
+  }
+  console.log("✓ Test 10 Passed: Diceware entropy, unbiased CLI generation, buffer zeroing, and masked TTY prompt verified.");
 
   // Test 11: Whitespace and Unicode Normalization Parity
   console.log("\n[Test 11] Whitespace and Unicode Normalization Parity");
@@ -422,7 +473,55 @@ async function runTests() {
   if (!html.includes("scrub-clipboard-btn")) {
     throw new Error("Test 12 Failed: index.html missing scrub-clipboard-btn button!");
   }
-  console.log("✓ Test 12 Passed: Clipboard auto-scrubbing, focus-catchup, and lock & purge hooks verified in public/index.html.");
+  if (!html.includes("passphraseBytes.fill(0)")) {
+    throw new Error("Test 12 Failed: index.html missing passphraseBytes.fill(0) zeroing!");
+  }
+
+  // Runtime VM verification of pagehide active-timer scrub, lockVault full purge, and locked triple-Escape guard
+  const {
+    sandboxContext: secCtx,
+    sandboxDocument: secDoc,
+    sandboxSession: secSession,
+    windowListeners: secWinListeners,
+    docListeners: secDocListeners,
+    clipboardWrites: secClipWrites
+  } = createTerminalSandbox(html);
+
+  // 12a: Copying a secret then immediately firing pagehide (within 45s window) must scrub clipboard
+  await secCtx.copyValue(null, "TOP-SECRET-KEY");
+  for (const fn of (secWinListeners.get("pagehide") || [])) fn();
+  await new Promise(r => setTimeout(r, 0));
+  if (secClipWrites[0] !== "TOP-SECRET-KEY" || secClipWrites[secClipWrites.length - 1] !== " ") {
+    throw new Error(`Test 12 Failed: pagehide during active 45s timer did not scrub clipboard: ${JSON.stringify(secClipWrites)}`);
+  }
+
+  // 12b: lockVault must clear BOTH default 'recovery_used_codes' (no canary) and 'recovery_used_codes_*', and reset inputs
+  secSession.set("recovery_used_codes", "[0]");
+  secSession.set("recovery_used_codes_12345678_card1", "[1]");
+  secDoc.getElementById("passphrase-input").type = "text";
+  secDoc.getElementById("passphrase-input").value = "sensitive words";
+  secDoc.getElementById("toggle-passphrase-btn").textContent = "Hide";
+  secDoc.getElementById("ciphertext-input").value = "CUSTOM-CIPHERTEXT";
+  secDoc.getElementById("dns-status-msg").textContent = "Loaded from DNS";
+  secCtx.lockVault();
+  if (secSession.size !== 0 ||
+      secDoc.getElementById("passphrase-input").type !== "password" ||
+      secDoc.getElementById("toggle-passphrase-btn").textContent !== "Show" ||
+      secDoc.getElementById("ciphertext-input").value !== "" ||
+      secDoc.getElementById("dns-status-msg").textContent !== "") {
+    throw new Error("Test 12 Failed: lockVault did not wipe default session key or reset sensitive inputs!");
+  }
+
+  // 12c: Triple-Escape panic keybind must NOT trigger while vault is already locked
+  const writesBeforeLockedEsc = secClipWrites.length;
+  for (let i = 0; i < 3; i++) {
+    for (const fn of (secDocListeners.get("keydown") || [])) fn({ key: "Escape" });
+  }
+  await new Promise(r => setTimeout(r, 0));
+  if (secClipWrites.length !== writesBeforeLockedEsc) {
+    throw new Error("Test 12 Failed: Triple-Escape fired lockVault even while vault was already locked!");
+  }
+  console.log("✓ Test 12 Passed: Clipboard pagehide scrub, lockVault full purge, buffer zeroing, and locked Escape guard verified.");
 
   // Test 13: Automated Cloudflare DNS Dead-Drop Sync Verification
   console.log("\n[Test 13] Automated Cloudflare DNS Dead-Drop Sync Verification");
@@ -455,6 +554,9 @@ async function runTests() {
   }
   if (!deployScript.includes("ENCRYPT_PASSPHRASE=\"$PASSPHRASE\"") || !deployScript.includes("decryptPayload")) {
     throw new Error("Test 13 Failed: scripts/deploy.sh missing env-based passphrase check or round-trip artifact verification!");
+  }
+  if (/node\s+-e\s+"[^"]*"\s+"\$PASSPHRASE"/.test(deployScript) || /(?:--passphrase|-p)\s+"\$PASSPHRASE"/.test(deployScript)) {
+    throw new Error("Test 13 Failed: scripts/deploy.sh passes $PASSPHRASE via argv (process list exposure)!");
   }
 
   // Syntax check deploy.sh
@@ -615,23 +717,47 @@ async function runTests() {
   if (/<link\s+[^>]*rel=["']stylesheet["'][^>]*href=["'](http|\/\/)/i.test(builderHtml)) {
     throw new Error("Test 17 Failed: builder.html contains external stylesheet!");
   }
-  if (!builderHtml.includes("default-src 'none'")) {
-    throw new Error("Test 17 Failed: builder.html missing strict Content-Security-Policy default-src 'none'!");
+  if (!builderHtml.includes("default-src 'none'") || !builderHtml.includes("object-src 'none'")) {
+    throw new Error("Test 17 Failed: builder.html missing strict Content-Security-Policy (default-src 'none' / object-src 'none')!");
   }
   if (!builderHtml.includes("600000")) {
     throw new Error("Test 17 Failed: builder.html does not specify 600,000 PBKDF2 iterations!");
   }
-  if (!builderHtml.includes("AES-GCM") || !builderHtml.includes("PBKDF2")) {
-    throw new Error("Test 17 Failed: builder.html missing WebCrypto AES-GCM or PBKDF2 references!");
+  if (!builderHtml.includes("AES-GCM") || !builderHtml.includes("PBKDF2") || !builderHtml.includes("passphraseBytes.fill(0)")) {
+    throw new Error("Test 17 Failed: builder.html missing WebCrypto AES-GCM, PBKDF2, or passphraseBytes zeroing!");
   }
   if (!builderHtml.includes("DEFAULT_INDEX_TEMPLATE_B64")) {
     throw new Error("Test 17 Failed: builder.html missing embedded default index.html template!");
   }
 
   // Execute Builder's script helpers inside a VM sandbox to verify syntax, crypto/template parity, backup code parsing, and import preservation
-  const { sandboxContext: builderCtx } = createTerminalSandbox(builderHtml);
+  const { sandboxContext: builderCtx, sandboxDocument: builderDoc, alerts: builderAlerts } = createTerminalSandbox(builderHtml);
   if (builderCtx.normalizePassphrase("  correct   horse  battery staple  zebra  guitar ") !== "correct horse battery staple zebra guitar") {
     throw new Error("Test 17 Failed: builder.html normalizePassphrase corrupted passphrase (template literal escaping bug)!");
+  }
+  // Verify rejection-sampling secureRandomInt & unbiased generateDiceware
+  for (let i = 0; i < 100; i++) {
+    const r = builderCtx.secureRandomInt(7776);
+    if (!Number.isInteger(r) || r < 0 || r >= 7776) {
+      throw new Error(`Test 17 Failed: builder.html secureRandomInt out of range: ${r}`);
+    }
+  }
+  // Verify startup loadSampleData(true) does NOT prefill public sample passphrase or hardcoded 12345678 canary
+  builderDoc.getElementById('passphrase').value = '';
+  builderDoc.getElementById('canary-code').value = '';
+  builderCtx.loadSampleData(true);
+  if (builderDoc.getElementById('passphrase').value !== '') {
+    throw new Error("Test 17 Failed: builder.html loadSampleData(true) must not prefill the public sample passphrase!");
+  }
+  if (!/^\d{8}$/.test(builderDoc.getElementById('canary-code').value)) {
+    throw new Error(`Test 17 Failed: builder.html loadSampleData(true) should generate an 8-digit random canary, got '${builderDoc.getElementById('canary-code').value}'`);
+  }
+  // Verify handleBuildVault blocks encrypting with the public example passphrase
+  builderDoc.getElementById('passphrase').value = 'correct horse battery staple zebra guitar';
+  builderAlerts.length = 0;
+  await builderCtx.handleBuildVault();
+  if (!builderAlerts.some(a => a.includes('public example passphrase'))) {
+    throw new Error(`Test 17 Failed: handleBuildVault did not block the public example passphrase! Alerts: ${JSON.stringify(builderAlerts)}`);
   }
   const builderCiphertext = await builderCtx.encryptPayload(samplePayload, passphrase);
   const crossDecrypted = await decryptPayload(builderCiphertext, passphrase);
@@ -713,8 +839,8 @@ async function runTests() {
     throw new Error("Test 18 Failed: netlify.toml missing X-Frame-Options = \"DENY\"!");
   }
 
-  // Verify Modular Provider Registry & Dynamic Command Generation
-  const { providers, listProviders, getProvider } = await import('../scripts/providers/index.js');
+  // Verify Modular Provider Registry & Dynamic Command Generation (env-only tokens + POSIX shell quoting)
+  const { providers, listProviders, getProvider, shellQuote } = await import('../scripts/providers/index.js');
   const providerList = listProviders();
   const providerIds = providerList.map(p => p.id);
   for (const expected of ['cloudflare', 'netlify', 'vercel', 'github-pages']) {
@@ -724,18 +850,25 @@ async function runTests() {
   }
 
   const cfCmd = getProvider('cloudflare').getDeployCommand('site', { project: 'test-proj', branch: 'main' });
-  if (!cfCmd.includes('wrangler') || !cfCmd.includes('test-proj')) {
-    throw new Error("Test 18 Failed: Cloudflare deploy command generator failed!");
+  if (!cfCmd.includes('wrangler') || !cfCmd.includes("'test-proj'")) {
+    throw new Error(`Test 18 Failed: Cloudflare deploy command generator failed: ${cfCmd}`);
   }
 
-  const netlifyCmd = getProvider('netlify').getDeployCommand('site', { site: 'test-site', auth: 'test-token' });
-  if (!netlifyCmd.includes('netlify-cli') || !netlifyCmd.includes('test-site')) {
-    throw new Error("Test 18 Failed: Netlify deploy command generator failed!");
+  const netlifyCmd = getProvider('netlify').getDeployCommand('site', { site: 'test-site', auth: 'secret-token-should-not-appear' });
+  if (!netlifyCmd.includes('netlify-cli') || !netlifyCmd.includes("'test-site'") || netlifyCmd.includes('--auth') || netlifyCmd.includes('secret-token-should-not-appear')) {
+    throw new Error(`Test 18 Failed: Netlify deploy command exposed auth token or failed quoting: ${netlifyCmd}`);
   }
 
-  const vercelCmd = getProvider('vercel').getDeployCommand('site', { token: 'test-token' });
-  if (!vercelCmd.includes('vercel') || !vercelCmd.includes('test-token')) {
-    throw new Error("Test 18 Failed: Vercel deploy command generator failed!");
+  const vercelCmd = getProvider('vercel').getDeployCommand('site', { token: 'secret-token-should-not-appear' });
+  if (!vercelCmd.includes('vercel') || vercelCmd.includes('--token') || vercelCmd.includes('secret-token-should-not-appear')) {
+    throw new Error(`Test 18 Failed: Vercel deploy command exposed token in CLI argv: ${vercelCmd}`);
+  }
+
+  // Verify shellQuote neutralizes command substitution and embedded quotes
+  const hostile = "foo'$(id)`uname`\"bar";
+  const quotedHostile = shellQuote(hostile);
+  if (quotedHostile !== `'foo'\\''$(id)\`uname\`"bar'`) {
+    throw new Error(`Test 18 Failed: shellQuote did not safely quote hostile input: ${quotedHostile}`);
   }
 
   // Verify generated landing configs include PWA Service Worker & manifest CSP directives
@@ -960,11 +1093,21 @@ async function runTests() {
     if (siteAppContent !== test20BuilderHtml) {
       throw new Error("Test 20 Failed: idrecoverykit-site/app/index.html is out of sync with tools/builder.html!");
     }
-    const coreBaseProvider = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'providers', 'base-provider.js'), 'utf8');
-    const siteBaseProvider = fs.readFileSync(path.join(SIBLING_SITE_REPO, 'scripts', 'providers', 'base-provider.js'), 'utf8');
-    if (coreBaseProvider !== siteBaseProvider) {
-      throw new Error("Test 20 Failed: idrecoverykit-site/scripts/providers/base-provider.js is out of sync with core!");
+    const coreProvidersDir = path.join(REPO_ROOT, 'scripts', 'providers');
+    const siteProvidersDir = path.join(SIBLING_SITE_REPO, 'scripts', 'providers');
+    for (const file of fs.readdirSync(coreProvidersDir).filter(f => f.endsWith('.js'))) {
+      const coreContent = fs.readFileSync(path.join(coreProvidersDir, file), 'utf8');
+      const siteContent = fs.readFileSync(path.join(siteProvidersDir, file), 'utf8');
+      if (coreContent !== siteContent) {
+        throw new Error(`Test 20 Failed: idrecoverykit-site/scripts/providers/${file} is out of sync with core!`);
+      }
     }
+  }
+
+  // 6. CI build-freshness gate verification
+  const ciYml = fs.readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
+  if (!ciYml.includes('git diff --exit-code tools/builder.html')) {
+    throw new Error("Test 20 Failed: .github/workflows/ci.yml missing builder build-freshness check!");
   }
 
   console.log("✓ Test 20 Passed: Decoupled domain architecture, edge security configuration, and standalone builder verified.");

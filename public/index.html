@@ -1843,7 +1843,7 @@ var qrcodegen;
     });
 
     window.addEventListener("pagehide", () => {
-      if (pendingClipboardScrub) {
+      if (clipboardScrubTimer !== null || pendingClipboardScrub) {
         scrubClipboard("page_hidden");
       }
     });
@@ -2152,15 +2152,21 @@ var qrcodegen;
           const iv = combinedBytes.slice(SALT_BYTES, SALT_BYTES + IV_BYTES);
           const ciphertext = combinedBytes.slice(SALT_BYTES + IV_BYTES);
 
-          // Import passphrase
+          // Import passphrase and immediately zero intermediate key bytes
           const enc = new TextEncoder();
-          const keyMaterial = await window.crypto.subtle.importKey(
-            "raw",
-            enc.encode(passphrase),
-            { name: "PBKDF2" },
-            false,
-            ["deriveKey"]
-          );
+          const passphraseBytes = enc.encode(passphrase);
+          let keyMaterial;
+          try {
+            keyMaterial = await window.crypto.subtle.importKey(
+              "raw",
+              passphraseBytes,
+              { name: "PBKDF2" },
+              false,
+              ["deriveKey"]
+            );
+          } finally {
+            passphraseBytes.fill(0);
+          }
 
           // Derive AES-GCM key
           const key = await window.crypto.subtle.deriveKey(
@@ -3090,22 +3096,36 @@ var qrcodegen;
       activeTotpList = [];
       usedBackupCodesMap.clear();
 
-      // Wipe all stored used codes
+      // Wipe all stored used codes (including default key when canaryCode is absent)
+      vaultSessionStorageKey = "recovery_used_codes";
       try {
         const toRemove = [];
         for (let i = 0; i < sessionStorage.length; i++) {
           const k = sessionStorage.key(i);
-          if (k && k.startsWith("recovery_used_codes_")) {
+          if (k && (k === "recovery_used_codes" || k.startsWith("recovery_used_codes_"))) {
             toRemove.push(k);
           }
         }
         toRemove.forEach(k => sessionStorage.removeItem(k));
       } catch (e) {}
 
-      // Clear DOM
+      // Clear DOM & reset sensitive inputs
       const container = document.getElementById("vault-cards-container");
       if (container) container.innerHTML = "";
-      document.getElementById("passphrase-input").value = "";
+      const passInput = document.getElementById("passphrase-input");
+      if (passInput) {
+        passInput.value = "";
+        passInput.type = "password";
+      }
+      const togglePassBtn = document.getElementById("toggle-passphrase-btn");
+      if (togglePassBtn) togglePassBtn.textContent = "Show";
+      const cipherInput = document.getElementById("ciphertext-input");
+      if (cipherInput) cipherInput.value = EMBEDDED_CIPHERTEXT || "";
+      const dnsStatus = document.getElementById("dns-status-msg");
+      if (dnsStatus) {
+        dnsStatus.textContent = "";
+        dnsStatus.style.display = "none";
+      }
       updateWordCount("");
       clearError();
 
@@ -3254,7 +3274,7 @@ var qrcodegen;
 
     let escapePresses = [];
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && currentPayload !== null) {
         const now = Date.now();
         escapePresses.push(now);
         escapePresses = escapePresses.filter(time => now - time <= 1500);

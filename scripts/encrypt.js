@@ -113,26 +113,30 @@ async function deriveKey(passphrase, salt, usages) {
   const normalized = normalizePassphrase(passphrase);
   const passphraseBytes = enc.encode(normalized);
 
-  const keyMaterial = await subtle.importKey(
-    'raw',
-    passphraseBytes,
-    { name: 'PBKDF2' },
-    false,
-    ['deriveKey']
-  );
+  try {
+    const keyMaterial = await subtle.importKey(
+      'raw',
+      passphraseBytes,
+      { name: 'PBKDF2' },
+      false,
+      ['deriveKey']
+    );
 
-  return await subtle.deriveKey(
-    {
-      name: 'PBKDF2',
-      salt: salt,
-      iterations: PBKDF2_ITERATIONS,
-      hash: 'SHA-256'
-    },
-    keyMaterial,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    usages
-  );
+    return await subtle.deriveKey(
+      {
+        name: 'PBKDF2',
+        salt: salt,
+        iterations: PBKDF2_ITERATIONS,
+        hash: 'SHA-256'
+      },
+      keyMaterial,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      usages
+    );
+  } finally {
+    passphraseBytes.fill(0);
+  }
 }
 
 /**
@@ -312,60 +316,67 @@ export function createSamplePayload(isFresh = true) {
 }
 
 /**
- * Prompts user on CLI
+ * Prompts user on CLI with safe masked TTY handling (no plaintext echo, restores raw mode).
  */
-function promptUser(query, hideInput = false) {
+export function promptUser(query, hideInput = false, streams = {}) {
+  const stdin = streams.input || process.stdin;
+  const stdout = streams.output || process.stdout;
   return new Promise((resolve) => {
-    const rl = readline.createInterface({
-      input: process.stdin,
-      output: process.stdout
-    });
-
-    if (!hideInput) {
-      rl.question(query, (ans) => {
+    if (!hideInput || !stdin.isTTY) {
+      const rl = readline.createInterface({
+        input: stdin,
+        output: stdout,
+        terminal: !hideInput && Boolean(stdin.isTTY)
+      });
+      rl.question(hideInput ? '' : query, (ans) => {
         rl.close();
         resolve(ans);
       });
-    } else {
-      // Basic masked prompt
-      process.stdout.write(query);
-      let input = '';
-      const onData = (data) => {
-        const str = data.toString();
-        for (let i = 0; i < str.length; i++) {
-          const char = str[i];
-          if (char === '\n' || char === '\r' || char === '\u0004') {
-            process.stdin.removeListener('data', onData);
-            process.stdin.setRawMode(false);
-            rl.close();
-            process.stdout.write('\n');
-            resolve(input);
-            return;
-          } else if (char === '\u0003') {
-            process.exit();
-          } else if (char === '\u007f' || char === '\b') {
-            if (input.length > 0) {
-              input = input.slice(0, -1);
-              process.stdout.write('\b \b');
-            }
-          } else {
-            input += char;
-            process.stdout.write('*');
-          }
-        }
-      };
-
-      if (process.stdin.isTTY) {
-        process.stdin.setRawMode(true);
-        process.stdin.resume();
-        process.stdin.on('data', onData);
-      } else {
-        rl.question('', (ans) => {
-          rl.close();
-          resolve(ans);
-        });
-      }
+      return;
     }
+
+    // Masked TTY input without attaching readline to stdout (prevents plaintext echo)
+    stdout.write(query);
+    let input = '';
+    const wasRaw = Boolean(stdin.isRaw);
+
+    const cleanup = () => {
+      stdin.removeListener('data', onData);
+      if (typeof stdin.setRawMode === 'function') {
+        stdin.setRawMode(wasRaw);
+      }
+      if (typeof stdin.pause === 'function') {
+        stdin.pause();
+      }
+    };
+
+    const onData = (data) => {
+      const str = data.toString('utf8');
+      for (const char of str) {
+        if (char === '\n' || char === '\r' || char === '\u0004') {
+          cleanup();
+          stdout.write('\n');
+          resolve(input);
+          return;
+        } else if (char === '\u0003') {
+          cleanup();
+          stdout.write('\n');
+          process.exit(130);
+        } else if (char === '\u007f' || char === '\b') {
+          if (input.length > 0) {
+            input = Array.from(input).slice(0, -1).join('');
+            stdout.write('\b \b');
+          }
+        } else if (char >= ' ' || char === '\t') {
+          input += char;
+          stdout.write('*');
+        }
+      }
+    };
+
+    stdin.setRawMode(true);
+    stdin.resume();
+    stdin.on('data', onData);
   });
 }
 

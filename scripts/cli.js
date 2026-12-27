@@ -9,15 +9,14 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { subtle, getRandomValues } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import {
   encryptPayload,
   evaluatePassphraseEntropy,
-  normalizePassphrase,
-  escapeHtmlAttr
+  escapeHtmlAttr,
+  promptUser
 } from './encrypt.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -26,57 +25,13 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 
 import { DICEWARE_WORDS } from './diceware-words.js';
 
-function generateDiceware() {
-  const arr = new Uint32Array(6);
-  getRandomValues(arr);
-  return Array.from(arr).map(n => DICEWARE_WORDS[n % DICEWARE_WORDS.length]).join(' ');
+export function generateDiceware(wordCount = 6) {
+  return Array.from({ length: wordCount }, () => DICEWARE_WORDS[randomInt(0, DICEWARE_WORDS.length)]).join(' ');
 }
 
-function promptText(question, isMasked = false) {
-  return new Promise(resolve => {
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    if (!isMasked) {
-      rl.question(question, ans => {
-        rl.close();
-        resolve(ans.trim());
-      });
-      return;
-    }
-
-    // Masked input
-    process.stdout.write(question);
-    let input = '';
-    const stdin = process.stdin;
-    const isRaw = stdin.isRaw;
-    if (stdin.setRawMode) stdin.setRawMode(true);
-    stdin.resume();
-
-    const onData = (data) => {
-      const str = data.toString();
-      for (let i = 0; i < str.length; i++) {
-        const char = str[i];
-        if (char === '\n' || char === '\r' || char === '\u0004') {
-          stdin.removeListener('data', onData);
-          if (stdin.setRawMode) stdin.setRawMode(isRaw);
-          rl.close();
-          process.stdout.write('\n');
-          resolve(input.trim());
-          return;
-        } else if (char === '\u0003') {
-          process.exit();
-        } else if (char === '\u007f' || char === '\b') {
-          if (input.length > 0) {
-            input = input.slice(0, -1);
-            process.stdout.write('\b \b');
-          }
-        } else {
-          input += char;
-          process.stdout.write('*');
-        }
-      }
-    };
-    stdin.on('data', onData);
-  });
+async function promptText(question, isMasked = false) {
+  const answer = await promptUser(question, isMasked);
+  return answer.trim();
 }
 
 async function main() {
@@ -140,6 +95,11 @@ async function main() {
       const evalRes = evaluatePassphraseEntropy(passphrase);
       if (!evalRes.valid) {
         console.log(`❌ ${evalRes.reason}. Please try again.\n`);
+        continue;
+      }
+      const confirmPass = await promptText('Confirm 6-word Diceware passphrase: ', true);
+      if (passphrase !== confirmPass) {
+        console.log('❌ Passphrases did not match. Please try again.\n');
         continue;
       }
       console.log(`✓ Strong passphrase accepted (${evalRes.wordCount} words, ~77.5 bits entropy).\n`);
@@ -213,7 +173,9 @@ async function main() {
   console.log('3. Shred plaintext: rm -P payload.json (or shred -u payload.json)\n');
 }
 
-main().catch(err => {
-  console.error('Error:', err.message);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  main().catch(err => {
+    console.error('Error:', err.message);
+    process.exit(1);
+  });
+}

@@ -9,12 +9,12 @@
   - Combined binary wire format: `[salt (16B)][iv (12B)][ciphertext + tag]`, encoded as standard Base64.
 - **Diceware Passphrase Standard (EFF Large Wordlist):**
   - Standardized on the official **EFF Large Diceware List** (7,776 words, $\approx 12.92$ bits/word) located in `scripts/diceware-words.js`.
-  - Default Generator: Both CLI (`scripts/cli.js`) and Web Studio (`tools/builder.html`) generate **6 words** (`Uint32Array(6)`), providing $\approx 77.55$ bits of entropy.
+  - Default Generator: Both CLI (`scripts/cli.js`) and Web Studio (`tools/builder.html`) generate **6 words** using cryptographically unbiased selection (`crypto.randomInt` in Node, rejection-sampling `secureRandomInt` in WebCrypto — never raw `%` modulo reduction), providing $\approx 77.55$ bits of entropy.
   - Validation Rules: Minimum $\ge 6$ whitespace-delimited words, $\ge 20$ chars, $\ge 4$ unique words, min 2 chars per token.
   - UI State Indicators: `< 6 words` (Incomplete/gray), `6 words` (✓ 6 / 6 words, Strong/green), `> 6 words` (✓ N words, Strong/green).
 - **Strict Content-Security-Policy:**
   - Terminal (`public/index.html`): `default-src 'none'; connect-src https://cloudflare-dns.com https://dns.google; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none';`
-  - Builder / Studio (`tools/builder.html`): `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none';`
+  - Builder / Studio (`tools/builder.html`): `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none';`
   - Public Platform (`idrecoverykit-site`): Includes `manifest-src 'self'; worker-src 'self'; connect-src 'self' https://cloudflare-dns.com https://dns.google;` so the offline PWA Service Worker (`sw.js`) and `manifest.json` are permitted under `default-src 'none'`.
 
 ---
@@ -25,6 +25,13 @@
 - **Backup Code Parsing & Import Preservation (`parseBackupCodes`, `buildServiceOptions`, `addCard`):**
   - `parseBackupCodes()` supports newline/comma/semicolon/tab/multi-space delimiters, strips leading list markers (`1. `, `- `), collapses single-line grouped codes (e.g. Google's `2345 6789` → `23456789`), and allows up to 64-char tokens (preserving Apple's 28-char hyphenated recovery keys).
   - `addCard()` normalizes legacy `type: "totp"` → `totp_group` (handling both `seeds` and single `seed`), falls back unknown types to `key_value`, and `buildServiceOptions()` dynamically preserves non-preset `service` strings instead of clobbering them to `"Other"`. File `<input>` handlers reset `e.target.value = ''` so re-importing the same filename triggers `change`.
+- **Security & Memory Hygiene Invariants (`public/index.html`, `scripts/encrypt.js`, `scripts/cli.js`, `scripts/build-builder.js`, `scripts/providers/`):**
+  - Zero-fill intermediate `passphraseBytes.fill(0)` in `finally` immediately after `subtle.importKey()` across `encrypt.js`, `public/index.html`, and `build-builder.js`.
+  - Masked CLI prompt (`promptUser` in `encrypt.js`, reused by `cli.js`) must never attach `readline` to `stdout` during TTY raw mode (prevents plaintext echo), must always restore `setRawMode(wasRaw)` on exit/Ctrl+C, and `cli.js` must require confirmation when entering a custom passphrase.
+  - Vault Studio (`tools/builder.html`) must never pre-fill the public sample passphrase on startup, must keep a random canary code, and `handleBuildVault()` must block encrypting with the public example phrase (`correct horse battery staple zebra guitar`).
+  - Recovery Terminal (`public/index.html`) must scrub the clipboard on `pagehide` whenever `clipboardScrubTimer !== null || pendingClipboardScrub`, purge both `"recovery_used_codes"` and `"recovery_used_codes_*"` in `lockVault()`, reset `#passphrase-input` type to `"password"` and `#ciphertext-input`/`#dns-status-msg`, and gate triple-Escape panic lock on `currentPayload !== null`.
+  - Provider `getDeployCommand()` helpers (`scripts/providers/*.js`) must never embed API tokens (`--auth`, `--token`) in CLI strings and must POSIX-quote all non-secret arguments via `shellQuote()`.
+  - `.github/workflows/ci.yml` enforces `npm run build && git diff --exit-code tools/builder.html` so stale compiled builders fail CI.
 - **Resilient Date & Webhook Handling (`public/index.html`, `scripts/check-staleness.js`):**
   - Both `renderStalenessBanner()` and `evaluateVaultFreshness()` must check `Number.isNaN(genDate.getTime())` before calling `.toISOString()`, preventing malformed `generatedAt` values from throwing `RangeError` and locking users out of decrypted vaults.
   - `ntfy.sh` webhook `Title` HTTP headers must be pure ASCII/ISO-8859-1 (never raw Unicode emojis), because Node's Undici `fetch` enforces `ByteString` headers; emojis belong in the `Tags` header.

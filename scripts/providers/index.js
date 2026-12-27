@@ -7,7 +7,7 @@ import { netlifyProvider } from './netlify.js';
 import { vercelProvider } from './vercel.js';
 import { gitHubPagesProvider } from './github-pages.js';
 
-export { SECURITY_HEADERS, BaseProvider } from './base-provider.js';
+export { SECURITY_HEADERS, BaseProvider, shellQuote } from './base-provider.js';
 export { cloudflareProvider } from './cloudflare.js';
 export { netlifyProvider } from './netlify.js';
 export { vercelProvider } from './vercel.js';
