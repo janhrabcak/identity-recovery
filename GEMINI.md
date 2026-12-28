@@ -13,9 +13,9 @@
   - Validation Rules: Minimum $\ge 6$ whitespace-delimited words, $\ge 20$ chars, $\ge 4$ unique words, min 2 chars per token.
   - UI State Indicators: `< 6 words` (Incomplete/gray), `6 words` (✓ 6 / 6 words, Strong/green), `> 6 words` (✓ N words, Strong/green).
 - **Strict Content-Security-Policy:**
-  - Terminal (`public/index.html`): `default-src 'none'; connect-src https://cloudflare-dns.com https://dns.google; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none';`
-  - Builder / Studio (`tools/builder.html`): `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none';`
-  - Public Platform (`idrecoverykit-site`): Includes `manifest-src 'self'; worker-src 'self'; connect-src 'self' https://cloudflare-dns.com https://dns.google;` so the offline PWA Service Worker (`sw.js`) and `manifest.json` are permitted under `default-src 'none'`.
+  - Terminal (`public/index.html` `<meta>`): `default-src 'none'; connect-src https://cloudflare-dns.com https://dns.google; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none';` (`frame-ancestors 'none'` is enforced via HTTP headers in `public/_headers`, `netlify.toml`, `vercel.json`—never inside `<meta>`, which triggers Chromium/WebKit `console.error`).
+  - Builder / Studio (`tools/builder.html` `<meta>`): `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none';`
+  - Public Platform (`idrecoverykit-site`): Includes `manifest-src 'self'; worker-src 'self'; connect-src 'self' https://cloudflare-dns.com https://dns.google;` so the offline PWA Service Worker (`sw.js`) and `manifest.json` are permitted under `default-src 'none'` (`frame-ancestors 'none'` delivered in HTTP headers only).
 
 ---
 

@@ -303,6 +303,9 @@ async function runTests() {
   if (!html.includes('Content-Security-Policy')) {
     throw new Error("Test 5 Failed: index.html missing Content-Security-Policy!");
   }
+  if (/http-equiv="Content-Security-Policy"[^>]*frame-ancestors/i.test(html)) {
+    throw new Error("Test 5 Failed: public/index.html <meta> CSP must not include frame-ancestors (HTTP headers only)!");
+  }
   if (!html.includes('EMBEDDED_CIPHERTEXT')) {
     throw new Error("Test 5 Failed: index.html missing EMBEDDED_CIPHERTEXT constant!");
   }

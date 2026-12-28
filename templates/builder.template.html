@@ -2352,7 +2352,7 @@ function addCard(type, data) {
     const updateCodes = function() {
       const matches = parseBackupCodes(ta.value);
       badge.textContent = matches.length + ' codes parsed';
-      badge.className = matches.length >= 10 ? 'badge badge-green' : (matches.length > 0 ? 'badge badge-amber' : 'badge badge-gray');
+      badge.className = 'codes-badge ' + (matches.length >= 10 ? 'badge badge-green' : (matches.length > 0 ? 'badge badge-amber' : 'badge badge-gray'));
     };
     ta.addEventListener('input', updateCodes);
     updateCodes();
@@ -2362,7 +2362,7 @@ function addCard(type, data) {
     const updateSeed = function() {
       const words = ta.value.trim().split(/\s+/).filter(function(w) { return w.length > 0; });
       badge.textContent = words.length + ' words';
-      badge.className = (words.length === 12 || words.length === 24) ? 'badge badge-green' : (words.length > 0 ? 'badge badge-amber' : 'badge badge-gray');
+      badge.className = 'seed-badge ' + ((words.length === 12 || words.length === 24) ? 'badge badge-green' : (words.length > 0 ? 'badge badge-amber' : 'badge badge-gray'));
     };
     ta.addEventListener('input', updateSeed);
     updateSeed();
