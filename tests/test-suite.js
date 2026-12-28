@@ -152,6 +152,8 @@ function createTerminalSandbox(htmlContent, { fetchImpl } = {}) {
     URL: Object.assign(URL, { createObjectURL: () => 'blob:mock', revokeObjectURL: () => {} }),
     TextEncoder,
     TextDecoder,
+    CompressionStream,
+    DecompressionStream,
     Uint8Array,
     Uint32Array,
     ArrayBuffer,
@@ -192,18 +194,25 @@ async function runTests() {
 
   const passphrase = "correct horse battery staple zebra guitar";
 
-  // Test 1: Fresh payload encryption & decryption
-  console.log("\n[Test 1] Encrypt & Decrypt Fresh Payload");
+  // Test 1: Fresh payload encryption & decryption (v2 deflate-raw compression + v1 backward compatibility)
+  console.log("\n[Test 1] Encrypt & Decrypt Fresh Payload (v2 Compression + v1 Legacy Compatibility)");
   const freshPayload = createSamplePayload(true);
   const freshB64 = await encryptPayload(freshPayload, passphrase);
-  console.log("Ciphertext base64 length:", freshB64.length);
+  const legacyV1B64 = await encryptPayload(freshPayload, passphrase, { compress: false });
+  console.log(`Ciphertext base64 length: ${freshB64.length} (v2 deflated) vs ${legacyV1B64.length} (v1 raw)`);
+  if (freshB64.length >= legacyV1B64.length * 0.65) {
+    throw new Error(`Test 1 Failed: Expected deflate-raw compression to shrink ciphertext by >35% (v2=${freshB64.length}, v1=${legacyV1B64.length})`);
+  }
 
   const decryptedFresh = await decryptPayload(freshB64, passphrase);
+  const decryptedLegacyV1 = await decryptPayload(legacyV1B64, passphrase);
   if (decryptedFresh.metadata.canaryCode === "12345678" &&
       decryptedFresh.onePassword.email === "user@example.com" &&
       decryptedFresh.googleBackupCodes.length === 10 &&
-      decryptedFresh.items.length === 6) {
-    console.log("✓ Test 1 Passed: Fresh canonical sample payload encrypted & decrypted successfully.");
+      decryptedFresh.items.length === 6 &&
+      decryptedLegacyV1.metadata.canaryCode === "12345678" &&
+      decryptedLegacyV1.items.length === 6) {
+    console.log("✓ Test 1 Passed: Both v2 compressed and v1 legacy uncompressed payloads round-tripped cleanly.");
   } else {
     throw new Error("Test 1 Failed: Decrypted payload does not match canonical sample-payload.json.");
   }
@@ -485,8 +494,9 @@ async function runTests() {
     throw new Error("Test 10 Failed: scripts/cli.js must use unbiased crypto.randomInt and confirm custom passphrases!");
   }
   const encryptSource = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'encrypt.js'), 'utf8');
-  if (!encryptSource.includes('passphraseBytes.fill(0)')) {
-    throw new Error("Test 10 Failed: scripts/encrypt.js must zero-fill passphraseBytes after importKey!");
+  const sharedRuntimeSource = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'shared-runtime.js'), 'utf8');
+  if (!encryptSource.includes('./shared-runtime.js') || !sharedRuntimeSource.includes('passphraseBytes.fill(0)')) {
+    throw new Error("Test 10 Failed: scripts/encrypt.js must use scripts/shared-runtime.js with passphraseBytes.fill(0) zeroing!");
   }
 
   // Test promptUser masked TTY handling: no plaintext echo, backspace works, raw mode restored
@@ -905,6 +915,21 @@ async function runTests() {
       !injectedBuilderHtml.includes('name="recovery-dns-domain" content="sos.$&amp;.example.com"')) {
     throw new Error("Test 17 Failed: builder.html injectIntoTemplate failed or triggered $& substitution!");
   }
+  // Verify Open Encrypted Vault (index.html) RAM-only extraction & decryption round-trip + v1 legacy support
+  const injectedForOpen = builderCtx.injectIntoTemplate(html, builderCiphertext, samplePayload.metadata, "sos.open-test.example");
+  const extractedVault = builderCtx.extractVaultFromHtml(injectedForOpen);
+  if (!extractedVault || extractedVault.ciphertext !== builderCiphertext || extractedVault.domain !== "sos.open-test.example") {
+    throw new Error(`Test 17 Failed: extractVaultFromHtml failed to extract ciphertext/domain: ${JSON.stringify(extractedVault)}`);
+  }
+  const unlockedInStudio = await builderCtx.unlockAndLoadVaultHtml(extractedVault.ciphertext, passphrase, extractedVault.domain);
+  if (!unlockedInStudio || unlockedInStudio.metadata.canaryCode !== samplePayload.metadata.canaryCode ||
+      builderDoc.getElementById('recovery-domain').value !== "sos.open-test.example") {
+    throw new Error("Test 17 Failed: unlockAndLoadVaultHtml did not decrypt and populate Studio settings/cards!");
+  }
+  const studioDecryptedV1 = await builderCtx.verifyDecryption(legacyV1B64, passphrase);
+  if (studioDecryptedV1.metadata.canaryCode !== "12345678") {
+    throw new Error("Test 17 Failed: builder.html verifyDecryption failed on v1 legacy uncompressed payload!");
+  }
   const googleSpaced = builderCtx.parseBackupCodes("1. 2345 6789\n2. 3456 7890\n3. 4567 8901   4. 5678 9012");
   if (googleSpaced.join(",") !== "23456789,34567890,45678901,56789012") {
     throw new Error(`Test 17 Failed: parseBackupCodes broke Google 4+4 format: ${JSON.stringify(googleSpaced)}`);
@@ -1248,19 +1273,22 @@ async function runTests() {
   if (fs.existsSync(SIBLING_SITE_REPO)) {
     const siteIndex = path.join(SIBLING_SITE_REPO, 'index.html');
     const siteApp = path.join(SIBLING_SITE_REPO, 'app', 'index.html');
+    const siteSync = path.join(SIBLING_SITE_REPO, 'scripts', 'sync-core.js');
     const siteHeaders = path.join(SIBLING_SITE_REPO, '_headers');
     const sitePkg = path.join(SIBLING_SITE_REPO, 'package.json');
 
-    if (!fs.existsSync(siteIndex) || !fs.existsSync(siteApp) || !fs.existsSync(siteHeaders) || !fs.existsSync(sitePkg)) {
-      throw new Error("Test 20 Failed: Sibling idrecoverykit-site repository is missing key root files!");
+    if (!fs.existsSync(siteIndex) || !fs.existsSync(siteSync) || !fs.existsSync(siteHeaders) || !fs.existsSync(sitePkg)) {
+      throw new Error("Test 20 Failed: Sibling idrecoverykit-site repository is missing key root files or scripts/sync-core.js!");
     }
     const siteIndexContent = fs.readFileSync(siteIndex, 'utf8');
     if (!siteIndexContent.includes("Content-Security-Policy") || !siteIndexContent.includes("default-src 'none'")) {
       throw new Error("Test 20 Failed: idrecoverykit-site index.html missing strict CSP!");
     }
-    const siteAppContent = fs.readFileSync(siteApp, 'utf8');
-    if (siteAppContent !== test20BuilderHtml) {
-      throw new Error("Test 20 Failed: idrecoverykit-site/app/index.html is out of sync with tools/builder.html!");
+    if (fs.existsSync(siteApp)) {
+      const siteAppContent = fs.readFileSync(siteApp, 'utf8');
+      if (siteAppContent !== test20BuilderHtml) {
+        throw new Error("Test 20 Failed: idrecoverykit-site/app/index.html is out of sync with tools/builder.html (run `npm run sync` in idrecoverykit-site)!");
+      }
     }
     const coreProvidersDir = path.join(REPO_ROOT, 'scripts', 'providers');
     const siteProvidersDir = path.join(SIBLING_SITE_REPO, 'scripts', 'providers');
@@ -1273,14 +1301,15 @@ async function runTests() {
     }
   }
 
-  // 6. CI/CD hardening gate verification (SHA-pinned actions, build-freshness, macOS portability, E2E, Dependabot)
+  // 6. CI/CD hardening gate verification (SHA-pinned actions, build-freshness, macOS portability, E2E, cache, Dependabot)
   const ciYml = fs.readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
   const staleYml = fs.readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'staleness-check.yml'), 'utf8');
-  if (!ciYml.includes('git diff --exit-code tools/builder.html') ||
+  if (!ciYml.includes('git diff --exit-code public/index.html tools/builder.html') ||
       !ciYml.includes('ci-security-check.js') ||
       !ciYml.includes('shellcheck') ||
       !ciYml.includes('macos-latest') ||
       !ciYml.includes('e2e-browser.mjs') ||
+      !ciYml.includes('actions/cache@') ||
       !ciYml.includes('persist-credentials: false') ||
       !ciYml.includes('timeout-minutes:')) {
     throw new Error("Test 20 Failed: .github/workflows/ci.yml missing required CI hardening steps!");

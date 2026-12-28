@@ -27,19 +27,19 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
 
-      - name: Verify Builder Build Freshness
+      - name: Verify Builder & Shared Runtime Build Freshness
         run: |
           npm run build
-          git diff --exit-code tools/builder.html
+          git diff --exit-code public/index.html tools/builder.html
 
       - name: Run Clean-Template & Secret Hygiene Checks
         run: node tests/ci-security-check.js
@@ -60,12 +60,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
@@ -83,21 +83,32 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+
+      - name: Cache Playwright Browsers (Chromium + WebKit)
+        id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-1.66.1-chromium-webkit
 
       - name: Install Pinned Playwright (Chromium + WebKit) in Isolated Temp Directory
         run: |
           mkdir -p /tmp/pw-e2e
           npm --prefix /tmp/pw-e2e init -y >/dev/null
           npm --prefix /tmp/pw-e2e install playwright@1.66.1
-          /tmp/pw-e2e/node_modules/.bin/playwright install --with-deps chromium webkit
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
+            /tmp/pw-e2e/node_modules/.bin/playwright install-deps chromium webkit
+          else
+            /tmp/pw-e2e/node_modules/.bin/playwright install --with-deps chromium webkit
+          fi
 
       - name: Run End-to-End Studio → Terminal & Cross-Device Layout Test
         env:
@@ -107,7 +118,7 @@ jobs:
 
       - name: Upload Cross-Device Screenshots (Chromium + WebKit)
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-device-screenshots
           path: /tmp/e2e-screenshots

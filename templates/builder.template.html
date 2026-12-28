@@ -985,6 +985,65 @@
       display: none;
     }
 
+    /* Unlock Existing Vault Modal */
+    .studio-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1500;
+    }
+
+    .studio-modal-backdrop.open {
+      display: flex;
+    }
+
+    .studio-modal-card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hover);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+    }
+
+    .studio-modal-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .studio-modal-sub {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .studio-modal-error {
+      display: none;
+      background: var(--status-red-bg);
+      border: 1px solid var(--status-red-border);
+      color: var(--status-red-text);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      margin-bottom: 12px;
+    }
+
+    .studio-modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
     @media (max-width: 780px) {
       .studio-header {
         height: auto;
@@ -1045,10 +1104,12 @@
     </div>
   </div>
   <div class="header-actions">
+    <button type="button" class="btn btn-secondary btn-sm" id="btn-open-vault-html">🔓 Open Encrypted Vault</button>
     <button type="button" class="btn btn-secondary btn-sm" id="btn-load-sample">📋 Load Sample</button>
     <button type="button" class="btn btn-secondary btn-sm" id="btn-import-json">📂 Import JSON</button>
     <button type="button" class="btn btn-secondary btn-sm" id="btn-export-plaintext">💾 Export Plaintext</button>
     <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-all" style="color: var(--status-red-text);">🧹 Clear All</button>
+    <input type="file" id="input-vault-html-file" accept=".html,.htm" style="display: none;">
     <input type="file" id="input-json-file" accept=".json" style="display: none;">
   </div>
 </header>
@@ -1462,6 +1523,26 @@ git push origin main</div>
 
 <div class="toast" id="toast">Copied to clipboard!</div>
 
+<!-- Unlock Existing Encrypted Vault Modal -->
+<div class="studio-modal-backdrop" id="unlock-vault-modal" role="dialog" aria-modal="true" aria-labelledby="unlock-vault-title">
+  <div class="studio-modal-card">
+    <div class="studio-modal-title" id="unlock-vault-title">🔓 Unlock Existing Encrypted Vault</div>
+    <p class="studio-modal-sub" id="unlock-vault-meta">Enter your 6-word Diceware passphrase to decrypt this vault in local browser RAM without writing plaintext to disk.</p>
+    <div class="studio-modal-error" id="unlock-vault-error"></div>
+    <div class="form-group">
+      <label for="unlock-vault-passphrase">Vault Passphrase</label>
+      <div class="input-with-button">
+        <input type="password" id="unlock-vault-passphrase" class="mono" placeholder="Enter your 6-word passphrase..." autocomplete="off" autocorrect="off" spellcheck="false">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-unlock-pass" title="Show/Hide Passphrase">👁️</button>
+      </div>
+    </div>
+    <div class="studio-modal-actions">
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-unlock-vault">Cancel</button>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-unlock-vault">🔓 Unlock &amp; Edit</button>
+    </div>
+  </div>
+</div>
+
 <script>
 // Embedded default template from public/index.html
 const DEFAULT_INDEX_TEMPLATE_B64 = "__DEFAULT_INDEX_TEMPLATE_B64__";
@@ -1470,9 +1551,7 @@ let activeTemplate = null;
 // Embedded EFF Large Diceware word list (7,776 words)
 const DICEWARE_WORDS = __DICEWARE_WORDS__;
 
-const PBKDF2_ITERATIONS = 600000;
-const SALT_BYTES = 16;
-const IV_BYTES = 12;
+// __SHARED_RUNTIME__
 
 // Runtime generated state
 let generatedCiphertextB64 = null;
@@ -1480,6 +1559,7 @@ let generatedHtml = null;
 let copiedDuringSession = false;
 let hasUnsavedEdits = false;
 let previewTotpInterval = null;
+let pendingUnlockVault = null;
 const PUBLIC_SAMPLE_PASSPHRASE = 'correct horse battery staple zebra guitar';
 
 function showStudioError(msg) {
@@ -1560,48 +1640,6 @@ function copyText(text) {
     document.body.removeChild(ta);
     showToast('Copied to clipboard!');
   }
-}
-
-function normalizePassphrase(str) {
-  if (!str) return '';
-  return str.normalize('NFKC').trim().replace(/\s+/g, ' ');
-}
-
-function evaluatePassphraseEntropy(passphrase) {
-  const normalized = normalizePassphrase(passphrase);
-  const words = normalized ? normalized.split(' ') : [];
-  const unique = new Set(words.map(function(w) { return w.toLowerCase(); }));
-  const charCount = normalized.length;
-
-  const res = {
-    valid: false,
-    wordCount: words.length,
-    charCount: charCount,
-    uniqueCount: unique.size,
-    reason: ''
-  };
-
-  if (words.length < 6) {
-    res.reason = 'Insufficient words (' + words.length + '/6). Minimum 6 words required (~77.5 bits entropy).';
-    return res;
-  }
-  if (charCount < 20) {
-    res.reason = 'Passphrase too short (' + charCount + '/20 chars).';
-    return res;
-  }
-  if (unique.size < 4) {
-    res.reason = 'Too many repeated words.';
-    return res;
-  }
-  if (words.some(function(w) { return w.length < 2; })) {
-    res.reason = 'Words must be at least 2 characters.';
-    return res;
-  }
-
-  res.valid = true;
-  res.normalized = normalized;
-  res.strength = words.length >= 6 ? 'strong' : 'valid';
-  return res;
 }
 
 function updatePassphraseUI() {
@@ -1685,16 +1723,6 @@ function generateDiceware() {
   clearStudioError();
   updatePassphraseUI();
   showToast('Generated 6-word Diceware phrase (~77.5 bits entropy)!');
-}
-
-function escapeHtml(str) {
-  if (str === null || str === undefined) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }
 
 function parseBackupCodes(raw) {
@@ -2127,34 +2155,10 @@ function renderLivePreview(cardId) {
   }
 }
 
-function previewBase32ToBuffer(base32) {
-  if (!base32 || typeof base32 !== 'string') throw new Error('Empty secret');
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const cleanStr = base32.toUpperCase().replace(/[^A-Z2-7]/g, '');
-  if (cleanStr.length < 8) throw new Error('Invalid Base32');
-  let bits = 0, value = 0, index = 0;
-  const output = new Uint8Array((cleanStr.length * 5) / 8 | 0);
-  for (let i = 0; i < cleanStr.length; i++) {
-    value = (value << 5) | alphabet.indexOf(cleanStr[i]);
-    bits += 5;
-    if (bits >= 8) {
-      output[index++] = (value >>> (bits - 8)) & 255;
-      bits -= 8;
-    }
-  }
-  return output.subarray(0, index);
-}
-
 async function generatePreviewTOTP(base32Secret, epochMs) {
-  const keyBuffer = previewBase32ToBuffer(base32Secret);
-  const key = await window.crypto.subtle.importKey('raw', keyBuffer, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
-  const timeStep = Math.floor((epochMs === undefined ? Date.now() : epochMs) / 30000);
-  const timeBuffer = new ArrayBuffer(8);
-  new DataView(timeBuffer).setUint32(4, timeStep, false);
-  const sig = new Uint8Array(await window.crypto.subtle.sign('HMAC', key, timeBuffer));
-  const offset = sig[sig.length - 1] & 0x0f;
-  const code = (((sig[offset] & 0x7f) << 24) | ((sig[offset + 1] & 0xff) << 16) | ((sig[offset + 2] & 0xff) << 8) | (sig[offset + 3] & 0xff)) % 1000000;
-  return code.toString().padStart(6, '0');
+  const cleanStr = String(base32Secret || '').toUpperCase().replace(/[^A-Z2-7]/g, '');
+  if (cleanStr.length < 8) throw new Error('Invalid Base32');
+  return generateTOTP(base32Secret, epochMs);
 }
 
 async function refreshPreviewTOTPs(cardId) {
@@ -2701,96 +2705,86 @@ function clearAll(skipConfirm) {
   }
 }
 
-async function deriveKey(passphrase, salt, usages) {
-  const enc = new TextEncoder();
-  const normalized = normalizePassphrase(passphrase);
-  const passphraseBytes = enc.encode(normalized);
-
-  try {
-    const keyMaterial = await window.crypto.subtle.importKey(
-      'raw',
-      passphraseBytes,
-      { name: 'PBKDF2' },
-      false,
-      ['deriveKey']
-    );
-
-    return await window.crypto.subtle.deriveKey(
-      {
-        name: 'PBKDF2',
-        salt: salt,
-        iterations: PBKDF2_ITERATIONS,
-        hash: 'SHA-256'
-      },
-      keyMaterial,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      usages
-    );
-  } finally {
-    passphraseBytes.fill(0);
-  }
-}
-
 async function encryptPayload(payloadObj, passphrase) {
-  const jsonString = JSON.stringify(payloadObj, null, 2);
-  const salt = window.crypto.getRandomValues(new Uint8Array(SALT_BYTES));
-  const iv = window.crypto.getRandomValues(new Uint8Array(IV_BYTES));
-  const key = await deriveKey(passphrase, salt, ['encrypt']);
-
-  const enc = new TextEncoder();
-  const plaintextBytes = enc.encode(jsonString);
-
-  const ciphertextBuffer = await window.crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv: iv },
-    key,
-    plaintextBytes
-  );
-
-  plaintextBytes.fill(0);
-
-  const ciphertextBytes = new Uint8Array(ciphertextBuffer);
-  const combined = new Uint8Array(SALT_BYTES + IV_BYTES + ciphertextBytes.byteLength);
-  combined.set(salt, 0);
-  combined.set(iv, SALT_BYTES);
-  combined.set(ciphertextBytes, SALT_BYTES + IV_BYTES);
-
-  let binary = '';
-  const len = combined.byteLength;
-  for (let i = 0; i < len; i++) {
-    binary += String.fromCharCode(combined[i]);
-  }
-  return btoa(binary);
+  return encryptPayloadData(payloadObj, passphrase, { allowLowEntropy: true });
 }
 
 async function verifyDecryption(b64Ciphertext, passphrase) {
-  const binary = atob(b64Ciphertext);
-  const combined = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    combined[i] = binary.charCodeAt(i);
-  }
-  const salt = combined.subarray(0, SALT_BYTES);
-  const iv = combined.subarray(SALT_BYTES, SALT_BYTES + IV_BYTES);
-  const ciphertext = combined.subarray(SALT_BYTES + IV_BYTES);
-
-  const key = await deriveKey(passphrase, salt, ['decrypt']);
-  const decryptedBuffer = await window.crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: iv },
-    key,
-    ciphertext
-  );
-  const dec = new TextDecoder();
-  return JSON.parse(dec.decode(decryptedBuffer));
+  return decryptPayloadData(b64Ciphertext, passphrase);
 }
 
-function escapeHtmlAttr(str) {
-  if (str === null || str === undefined) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+function extractVaultFromHtml(htmlText) {
+  if (!htmlText || typeof htmlText !== 'string') return null;
+  const cipherMatch = htmlText.match(/const\s+EMBEDDED_CIPHERTEXT\s*=\s*["']([^"']+)["'];/);
+  if (!cipherMatch || !cipherMatch[1] || cipherMatch[1].trim().length < 40) {
+    return null;
+  }
+  const domainMatch = htmlText.match(/<meta\s+name=["']recovery-dns-domain["']\s+content=["']([^"']*)["']/i);
+  const domain = domainMatch && isValidDomain(domainMatch[1]) ? domainMatch[1].trim() : null;
+  return { ciphertext: cipherMatch[1].trim(), domain: domain };
+}
+
+function loadPayloadIntoStudio(rawPayload, domainOverride) {
+  const normalized = normalizeVaultPayload(rawPayload);
+  const container = document.getElementById('cards-container');
+  container.innerHTML = '';
+
+  if (Array.isArray(normalized.items)) {
+    normalized.items.forEach(function(item) {
+      if (item.type) {
+        addCard(item.type, item);
+      }
+    });
+  }
+
+  if (normalized.metadata) {
+    if (normalized.metadata.canaryCode) {
+      document.getElementById('canary-code').value = normalized.metadata.canaryCode;
+    }
+    if (normalized.metadata.staleAfterMonths) {
+      document.getElementById('stale-months').value = normalized.metadata.staleAfterMonths;
+    }
+  }
+  if (domainOverride && isValidDomain(domainOverride)) {
+    document.getElementById('recovery-domain').value = domainOverride;
+    const sbDomain = document.getElementById('sidebar-domain-status');
+    if (sbDomain) sbDomain.innerText = domainOverride;
+  }
+
+  renderSidebarCards();
+  dismissSampleBanner();
+  updateReadinessChecklist();
+  const first = document.querySelector('#cards-container .card-item');
+  if (first) selectSection(first.dataset.id);
+}
+
+async function unlockAndLoadVaultHtml(ciphertext, passphrase, domain) {
+  const decrypted = await decryptPayloadData(ciphertext, passphrase);
+  loadPayloadIntoStudio(decrypted, domain);
+  const passEl = document.getElementById('passphrase');
+  if (passEl) {
+    passEl.value = normalizePassphrase(passphrase);
+    passEl.type = 'password';
+    updatePassphraseUI();
+  }
+  hasUnsavedEdits = true;
+  return decrypted;
+}
+
+function closeUnlockVaultModal() {
+  pendingUnlockVault = null;
+  const modal = document.getElementById('unlock-vault-modal');
+  const inp = document.getElementById('unlock-vault-passphrase');
+  const err = document.getElementById('unlock-vault-error');
+  if (inp) {
+    inp.value = '';
+    inp.type = 'password';
+  }
+  if (err) {
+    err.textContent = '';
+    err.style.display = 'none';
+  }
+  if (modal) modal.classList.remove('open');
 }
 
 function isValidDomain(d) {
@@ -3017,39 +3011,92 @@ document.addEventListener('DOMContentLoaded', function() {
     reader.onload = function(evt) {
       try {
         const json = JSON.parse(evt.target.result);
-        const normalized = normalizeVaultPayload(json);
-
-        const container = document.getElementById('cards-container');
-        container.innerHTML = '';
-
-        if (Array.isArray(normalized.items)) {
-          normalized.items.forEach(function(item) {
-            if (item.type) {
-              addCard(item.type, item);
-            }
-          });
-        }
-
-        if (normalized.metadata) {
-          if (normalized.metadata.canaryCode) {
-            document.getElementById('canary-code').value = normalized.metadata.canaryCode;
-          }
-          if (normalized.metadata.staleAfterMonths) {
-            document.getElementById('stale-months').value = normalized.metadata.staleAfterMonths;
-          }
-        }
-
-        renderSidebarCards();
-        dismissSampleBanner();
+        loadPayloadIntoStudio(json, null);
         hasUnsavedEdits = true;
-        const first = document.querySelector('#cards-container .card-item');
-        if (first) selectSection(first.dataset.id);
         showToast('Imported payload.json successfully!');
       } catch (err) {
         showStudioError('Invalid JSON file: ' + err.message);
       }
     };
     reader.readAsText(file);
+  });
+
+  // Open & decrypt existing encrypted index.html directly in local RAM
+  document.getElementById('btn-open-vault-html').addEventListener('click', function() {
+    document.getElementById('input-vault-html-file').click();
+  });
+
+  document.getElementById('input-vault-html-file').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      clearStudioError();
+      const extracted = extractVaultFromHtml(evt.target.result);
+      if (!extracted) {
+        showStudioError('Selected HTML file does not contain an embedded encrypted recovery vault.');
+        return;
+      }
+      pendingUnlockVault = extracted;
+      const metaEl = document.getElementById('unlock-vault-meta');
+      if (metaEl) {
+        metaEl.textContent = 'Loaded encrypted payload from ' + file.name + (extracted.domain ? ' (' + extracted.domain + ')' : '') + '. Enter your passphrase to decrypt directly into local RAM.';
+      }
+      const errEl = document.getElementById('unlock-vault-error');
+      if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
+      const modal = document.getElementById('unlock-vault-modal');
+      if (modal) modal.classList.add('open');
+      const passInp = document.getElementById('unlock-vault-passphrase');
+      if (passInp) { passInp.value = ''; passInp.type = 'password'; passInp.focus(); }
+    };
+    reader.readAsText(file);
+  });
+
+  document.getElementById('btn-toggle-unlock-pass').addEventListener('click', function() {
+    const inp = document.getElementById('unlock-vault-passphrase');
+    if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+  });
+
+  document.getElementById('btn-cancel-unlock-vault').addEventListener('click', closeUnlockVaultModal);
+  document.getElementById('unlock-vault-modal').addEventListener('click', function(e) {
+    if (e.target && e.target.id === 'unlock-vault-modal') closeUnlockVaultModal();
+  });
+
+  async function confirmUnlockVault() {
+    if (!pendingUnlockVault) return;
+    const inp = document.getElementById('unlock-vault-passphrase');
+    const errEl = document.getElementById('unlock-vault-error');
+    const btn = document.getElementById('btn-confirm-unlock-vault');
+    const pass = inp ? inp.value : '';
+    if (!pass.trim()) {
+      if (errEl) { errEl.textContent = 'Please enter your vault passphrase.'; errEl.style.display = 'block'; }
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Decrypting...'; }
+    if (errEl) errEl.style.display = 'none';
+    try {
+      await unlockAndLoadVaultHtml(pendingUnlockVault.ciphertext, pass, pendingUnlockVault.domain);
+      closeUnlockVaultModal();
+      showToast('✓ Decrypted existing vault into Studio (RAM-only)!');
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = 'Decryption failed. Check your 6-word passphrase and try again.';
+        errEl.style.display = 'block';
+      }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '🔓 Unlock & Edit'; }
+    }
+  }
+
+  document.getElementById('btn-confirm-unlock-vault').addEventListener('click', confirmUnlockVault);
+  document.getElementById('unlock-vault-passphrase').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      confirmUnlockVault();
+    } else if (e.key === 'Escape') {
+      closeUnlockVaultModal();
+    }
   });
 
   document.getElementById('btn-export-plaintext').addEventListener('click', function() {

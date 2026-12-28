@@ -10,34 +10,23 @@
  *   - Strict zero-dependency: uses built-in Node 18+ WebCrypto (crypto.subtle)
  */
 
-import { subtle, getRandomValues } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  escapeHtmlAttr,
+  normalizePassphrase,
+  evaluatePassphraseEntropy,
+  encryptPayloadData,
+  decryptPayloadData
+} from './shared-runtime.js';
+
+export { escapeHtmlAttr, normalizePassphrase, evaluatePassphraseEntropy };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const SAMPLE_TEMPLATE_PATH = path.resolve(__dirname, '..', 'templates', 'sample-payload.json');
-
-const PBKDF2_ITERATIONS = 600000;
-const SALT_BYTES = 16;
-const IV_BYTES = 12;
-
-/**
- * Escapes HTML attributes to prevent template injection.
- * @param {string} str
- * @returns {string}
- */
-export function escapeHtmlAttr(str) {
-  if (str === null || str === undefined) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
 
 /**
  * Validates standard FQDN hostname syntax (RFC 1123).
@@ -100,198 +89,26 @@ export function injectIntoTemplate(templateHtml, ciphertextB64, metadata = {}, d
 }
 
 /**
- * Normalizes a passphrase: trims whitespace, normalizes Unicode to NFKC, and collapses multiple spaces into a single space.
- * @param {string} passphrase 
- * @returns {string}
- */
-export function normalizePassphrase(passphrase) {
-  if (!passphrase || typeof passphrase !== 'string') return '';
-  return passphrase.trim().normalize('NFKC').replace(/\s+/g, ' ');
-}
-
-/**
- * Evaluates the entropy and complexity of a Diceware passphrase.
- * Enforces >= 6 words (~77.5 bits entropy with 7,776-word EFF list),
- * >= 20 characters, >= 4 unique words, and min 2 chars per token.
- * @param {string} passphrase 
- * @returns {{ valid: boolean, reason?: string, wordCount: number, normalized?: string, strength?: 'valid'|'strong' }}
- */
-export function evaluatePassphraseEntropy(passphrase) {
-  if (!passphrase || typeof passphrase !== 'string' || passphrase.trim().length === 0) {
-    return { valid: false, reason: 'Passphrase must be a non-empty string.', wordCount: 0 };
-  }
-  const normalized = normalizePassphrase(passphrase);
-  const words = normalized.split(' ').filter(w => w.length > 0);
-
-  if (words.length < 6) {
-    return {
-      valid: false,
-      reason: `Insufficient words (${words.length}/6). A minimum 6-word Diceware phrase (~77.5 bits entropy) is required.`,
-      wordCount: words.length
-    };
-  }
-
-  if (normalized.length < 20) {
-    return {
-      valid: false,
-      reason: `Passphrase too short (${normalized.length} chars). Minimum 20 characters required.`,
-      wordCount: words.length
-    };
-  }
-
-  const unique = new Set(words.map(w => w.toLowerCase()));
-  if (unique.size < 4) {
-    return {
-      valid: false,
-      reason: 'Too many repeated words. Use distinct Diceware words to maintain entropy.',
-      wordCount: words.length
-    };
-  }
-
-  if (words.some(w => w.length < 2)) {
-    return {
-      valid: false,
-      reason: 'Passphrase contains single-letter words. Diceware words should each be at least 2 characters.',
-      wordCount: words.length
-    };
-  }
-
-  return {
-    valid: true,
-    normalized,
-    wordCount: words.length,
-    strength: words.length >= 6 ? 'strong' : 'valid'
-  };
-}
-
-/**
- * Derives an AES-GCM-256 key from a passphrase and salt using PBKDF2-SHA-256.
- * Automatically normalizes passphrase whitespace and Unicode before derivation.
- * @param {string} passphrase 
- * @param {Uint8Array} salt 
- * @param {string[]} usages - e.g. ['encrypt'] or ['decrypt']
- * @returns {Promise<CryptoKey>}
- */
-async function deriveKey(passphrase, salt, usages) {
-  const enc = new TextEncoder();
-  const normalized = normalizePassphrase(passphrase);
-  const passphraseBytes = enc.encode(normalized);
-
-  try {
-    const keyMaterial = await subtle.importKey(
-      'raw',
-      passphraseBytes,
-      { name: 'PBKDF2' },
-      false,
-      ['deriveKey']
-    );
-
-    return await subtle.deriveKey(
-      {
-        name: 'PBKDF2',
-        salt: salt,
-        iterations: PBKDF2_ITERATIONS,
-        hash: 'SHA-256'
-      },
-      keyMaterial,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      usages
-    );
-  } finally {
-    passphraseBytes.fill(0);
-  }
-}
-
-/**
- * Encrypts a payload string/object with a passphrase.
+ * Encrypts a payload string/object with a passphrase using shared WebCrypto + native deflate-raw compression.
  * @param {string|object} payload - JSON string or object matching SPEC schema
  * @param {string} passphrase - Diceware passphrase
  * @param {object} [options] - Optional settings
  * @param {boolean} [options.allowLowEntropy=false] - Bypass entropy validation
+ * @param {boolean} [options.compress=true] - Use native deflate-raw framing when smaller
  * @returns {Promise<string>} Base64 encoded [salt (16b)][iv (12b)][ciphertext+tag]
  */
 export async function encryptPayload(payload, passphrase, options = {}) {
-  const allowLowEntropy = options.allowLowEntropy === true;
-  const entropy = evaluatePassphraseEntropy(passphrase);
-  if (!entropy.valid && !allowLowEntropy) {
-    throw new Error(`Passphrase validation failed: ${entropy.reason}`);
-  }
-
-  let jsonString;
-  if (payload !== null && typeof payload === 'object') {
-    jsonString = JSON.stringify(payload, null, 2);
-  } else if (typeof payload === 'string') {
-    // Validate JSON format
-    const parsed = JSON.parse(payload);
-    if (parsed === null || typeof parsed !== 'object') {
-      throw new Error('Payload JSON must represent an object.');
-    }
-    jsonString = payload;
-  } else {
-    throw new Error('Payload must be a non-null JSON string or object.');
-  }
-
-  const salt = getRandomValues(new Uint8Array(SALT_BYTES));
-  const iv = getRandomValues(new Uint8Array(IV_BYTES));
-  const key = await deriveKey(passphrase, salt, ['encrypt']);
-
-  const enc = new TextEncoder();
-  const plaintextBytes = enc.encode(jsonString);
-
-  const ciphertextBuffer = await subtle.encrypt(
-    { name: 'AES-GCM', iv },
-    key,
-    plaintextBytes
-  );
-
-  // Zero-fill plaintext buffer from memory
-  plaintextBytes.fill(0);
-
-  const ciphertextBytes = new Uint8Array(ciphertextBuffer);
-  const combined = new Uint8Array(SALT_BYTES + IV_BYTES + ciphertextBytes.byteLength);
-  combined.set(salt, 0);
-  combined.set(iv, SALT_BYTES);
-  combined.set(ciphertextBytes, SALT_BYTES + IV_BYTES);
-
-  return Buffer.from(combined).toString('base64');
+  return encryptPayloadData(payload, passphrase, options);
 }
 
 /**
- * Decrypts a base64 ciphertext using the passphrase.
+ * Decrypts a base64 ciphertext using the passphrase (supports both v1 raw UTF-8 and v2 deflate-raw).
  * @param {string} base64Ciphertext 
  * @param {string} passphrase 
  * @returns {Promise<object>} Parsed payload object
  */
 export async function decryptPayload(base64Ciphertext, passphrase) {
-  if (!passphrase || typeof passphrase !== 'string' || passphrase.trim().length === 0) {
-    throw new Error('Passphrase must be a non-empty string.');
-  }
-
-  const cleanB64 = base64Ciphertext.trim();
-  const combined = Buffer.from(cleanB64, 'base64');
-
-  if (combined.byteLength < SALT_BYTES + IV_BYTES + 16) {
-    throw new Error('Ciphertext payload is too short or malformed.');
-  }
-
-  const salt = combined.subarray(0, SALT_BYTES);
-  const iv = combined.subarray(SALT_BYTES, SALT_BYTES + IV_BYTES);
-  const ciphertext = combined.subarray(SALT_BYTES + IV_BYTES);
-
-  const key = await deriveKey(passphrase, salt, ['decrypt']);
-
-  try {
-    const decryptedBuffer = await subtle.decrypt(
-      { name: 'AES-GCM', iv },
-      key,
-      ciphertext
-    );
-    const dec = new TextDecoder();
-    return JSON.parse(dec.decode(decryptedBuffer));
-  } catch (err) {
-    throw new Error('Decryption failed. Incorrect passphrase or corrupted payload.');
-  }
+  return decryptPayloadData(base64Ciphertext, passphrase);
 }
 
 /**
