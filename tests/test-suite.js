@@ -1307,7 +1307,7 @@ async function runTests() {
   if (!ciYml.includes('git diff --exit-code public/index.html tools/builder.html') ||
       !ciYml.includes('ci-security-check.js') ||
       !ciYml.includes('shellcheck') ||
-      !ciYml.includes('macos-latest') ||
+      !ciYml.includes('macos-15-intel') ||
       !ciYml.includes('e2e-browser.mjs') ||
       !ciYml.includes('actions/cache@') ||
       !ciYml.includes('persist-credentials: false') ||
