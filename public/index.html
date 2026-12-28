@@ -21,7 +21,7 @@
       --text-primary: #ffffff;
       --text-secondary: #a1a1aa;
       --text-muted: #71717a;
-      
+
       --accent-primary: #ffffff;
       --accent-hover: #e4e4e7;
       --accent-focus: rgba(255, 255, 255, 0.14);
@@ -893,25 +893,25 @@
               <span id="word-count-badge" style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);">0 / 6 words</span>
             </div>
             <div class="input-wrapper">
-              <input 
-                type="password" 
-                id="passphrase-input" 
-                placeholder="word1 word2 word3 word4 word5 word6" 
-                autocomplete="off" 
-                autocorrect="off" 
-                autocapitalize="off" 
-                spellcheck="false" 
-                required 
+              <input
+                type="password"
+                id="passphrase-input"
+                placeholder="word1 word2 word3 word4 word5 word6"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                required
                 autofocus
                 oninput="updateWordCount(this.value)"
                 style="padding: 12px 64px 12px 14px; font-size: 1rem;"
               >
-              <button 
-                type="button" 
-                class="input-toggle-btn" 
-                id="toggle-passphrase-btn" 
+              <button
+                type="button"
+                class="input-toggle-btn"
+                id="toggle-passphrase-btn"
                 aria-pressed="false"
-                onclick="togglePassphraseVisibility()" 
+                onclick="togglePassphraseVisibility()"
                 title="Toggle passphrase visibility"
                 style="right: 12px; font-weight: 600;"
               >Show</button>
@@ -928,10 +928,10 @@
 
           <!-- Discreet Collapsible: Custom Payload / DNS Input -->
           <div style="text-align: center; margin-top: 18px;">
-            <button 
-              type="button" 
+            <button
+              type="button"
               id="toggle-custom-payload-btn"
-              onclick="toggleCustomPayload()" 
+              onclick="toggleCustomPayload()"
               style="background: none; border: none; color: var(--text-muted); font-size: 0.775rem; cursor: pointer; text-decoration: underline;"
             >Fetch from DNS or paste alternative payload</button>
           </div>
@@ -966,7 +966,7 @@
 
     <!-- UNLOCKED RECOVERY VAULT VIEW -->
     <main id="vault-screen" class="hidden">
-      
+
       <!-- Print-Only Watermark / Header -->
       <div class="print-only-header">
         <h2>COLD-START IDENTITY RECOVERY CREDENTIAL SHEET</h2>
@@ -1092,7 +1092,7 @@ var qrcodegen;
         constructor(
         // The version number of this QR Code, which is between 1 and 40 (inclusive).
         // This determines the size of this barcode.
-        version, 
+        version,
         // The error correction level used in this QR Code.
         errorCorrectionLevel, dataCodewords, msk) {
             this.version = version;
@@ -1680,11 +1680,11 @@ var qrcodegen;
         // but the constraint isn't checked. The given bit buffer is cloned and stored.
         constructor(
         // The mode indicator of this segment.
-        mode, 
+        mode,
         // The length of this segment's unencoded data. Measured in characters for
         // numeric/alphanumeric/kanji mode, bytes for byte mode, and 0 for ECI mode.
         // Always zero or positive. Not the same as the data's bit length.
-        numChars, 
+        numChars,
         // The data bits of this segment. Accessed through getData().
         bitData) {
             this.mode = mode;
@@ -1830,7 +1830,7 @@ var qrcodegen;
             /*-- Constructor and fields --*/
             constructor(
             // In the range 0 to 3 (unsigned 2-bit integer).
-            ordinal, 
+            ordinal,
             // (Package-private) In the range 0 to 3 (unsigned 2-bit integer).
             formatBits) {
                 this.ordinal = ordinal;
@@ -1856,7 +1856,7 @@ var qrcodegen;
             /*-- Constructor and fields --*/
             constructor(
             // The mode indicator bits, which is a uint4 value (range 0 to 15).
-            modeBits, 
+            modeBits,
             // Number of character count bits for three different version ranges.
             numBitsCharCount) {
                 this.modeBits = modeBits;
@@ -1944,8 +1944,8 @@ var qrcodegen;
         return res;
       }
       const normalized = normalizePassphrase(passphrase);
-      const words = normalized.split(' ').filter(function(w) { return w.length > 0; });
-      const unique = new Set(words.map(function(w) { return w.toLowerCase(); }));
+      const words = normalized.split(' ').filter((w) => w.length > 0);
+      const unique = new Set(words.map((w) => w.toLowerCase()));
 
       res.wordCount = words.length;
       res.charCount = normalized.length;
@@ -1964,7 +1964,7 @@ var qrcodegen;
         res.reason = 'Too many repeated words. Use distinct Diceware words to maintain entropy.';
         return res;
       }
-      if (words.some(function(w) { return w.length < 2; })) {
+      if (words.some((w) => w.length < 2)) {
         res.reason = 'Passphrase contains single-letter words. Diceware words should each be at least 2 characters.';
         return res;
       }
@@ -1999,7 +1999,7 @@ var qrcodegen;
 
     async function pipeUint8ThroughStream(bytes, stream) {
       const writer = stream.writable.getWriter();
-      const writeDone = writer.write(bytes).then(function() { return writer.close(); });
+      const writeDone = writer.write(bytes).then(() => writer.close());
       const reader = stream.readable.getReader();
       const chunks = [];
       let total = 0;
@@ -2226,20 +2226,20 @@ var qrcodegen;
 
     // Validates standard FQDN hostname syntax (RFC 1123)
     function isValidDomain(d) {
-      if (!d || typeof d !== "string" || d.length > 253) return false;
+      if (!d || typeof d !== 'string' || d.length > 253) return false;
       return /^(?!:\/\/)([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/.test(d.trim());
     }
 
     // Configurable recovery DNS domain (retrieved from URL ?dns=... or <meta>, strictly validated)
     const urlParams = new URLSearchParams(window.location.search);
-    const rawDnsParam = urlParams.get("dns");
+    const rawDnsParam = urlParams.get('dns');
     const metaDnsParam = document.querySelector('meta[name="recovery-dns-domain"]')?.content;
-    const RECOVERY_DNS_DOMAIN = (isValidDomain(rawDnsParam) ? rawDnsParam.trim() : null) || 
-      (isValidDomain(metaDnsParam) ? metaDnsParam.trim() : null) || 
-      "recovery.yourdomain.com";
+    const RECOVERY_DNS_DOMAIN = (isValidDomain(rawDnsParam) ? rawDnsParam.trim() : null) ||
+      (isValidDomain(metaDnsParam) ? metaDnsParam.trim() : null) ||
+      'recovery.yourdomain.com';
 
     let currentPayload = null;
-    let vaultSessionStorageKey = "recovery_used_codes";
+    let vaultSessionStorageKey = 'recovery_used_codes';
     let activeTotpList = [];
     let totpInterval = null;
 
@@ -2251,29 +2251,29 @@ var qrcodegen;
     const CLIPBOARD_SCRUB_TIMEOUT_MS = 45000; // 45 seconds auto-scrub timer
 
     // Focus catch-up: scrub clipboard if 45s timer expired while user was in another tab
-    window.addEventListener("focus", () => {
+    window.addEventListener('focus', () => {
       if (pendingClipboardScrub) {
-        scrubClipboard("focus_catchup");
+        scrubClipboard('focus_catchup');
       }
     });
 
     // Visibility change and pagehide catch-up: scrub when user switches away or closes tab
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden" && pendingClipboardScrub) {
-        scrubClipboard("page_hidden");
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && pendingClipboardScrub) {
+        scrubClipboard('page_hidden');
       }
     });
 
-    window.addEventListener("pagehide", () => {
+    window.addEventListener('pagehide', () => {
       if (clipboardScrubTimer !== null || pendingClipboardScrub) {
-        scrubClipboard("page_hidden");
+        scrubClipboard('page_hidden');
       }
     });
 
     /**
      * Overwrites the OS clipboard with blank space to prevent credential lingering on shared/untrusted terminals
      */
-    async function scrubClipboard(reason = "auto") {
+    async function scrubClipboard(reason = 'auto') {
       if (clipboardScrubTimer) {
         clearTimeout(clipboardScrubTimer);
         clipboardScrubTimer = null;
@@ -2288,73 +2288,73 @@ var qrcodegen;
       let scrubbed = false;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         try {
-          await navigator.clipboard.writeText(" ");
+          await navigator.clipboard.writeText(' ');
           scrubbed = true;
         } catch (e) {
-          scrubbed = fallbackCopy(" ");
+          scrubbed = fallbackCopy(' ');
         }
       } else {
-        scrubbed = fallbackCopy(" ");
+        scrubbed = fallbackCopy(' ');
       }
 
-      if (reason === "lock_purge" || reason === "page_hidden") {
-        const notice = document.getElementById("clipboard-notice");
-        if (notice) notice.classList.add("hidden");
+      if (reason === 'lock_purge' || reason === 'page_hidden') {
+        const notice = document.getElementById('clipboard-notice');
+        if (notice) notice.classList.add('hidden');
         return;
       }
 
       if (scrubbed) {
-        showClipboardNotice("✓ Clipboard scrubbed: credentials cleared from OS clipboard");
+        showClipboardNotice('✓ Clipboard scrubbed: credentials cleared from OS clipboard');
       } else {
-        showClipboardNotice("⚠ Auto-scrub blocked by browser — use 🧹 Clear Clipboard manually");
+        showClipboardNotice('⚠ Auto-scrub blocked by browser — use 🧹 Clear Clipboard manually');
       }
     }
 
     function showClipboardNotice(msg, persist = false) {
-      const notice = document.getElementById("clipboard-notice");
+      const notice = document.getElementById('clipboard-notice');
       if (!notice) return;
       notice.textContent = msg;
-      notice.classList.remove("hidden");
+      notice.classList.remove('hidden');
       clearTimeout(notice._hideTimeout);
       if (!persist) {
         notice._hideTimeout = setTimeout(() => {
-          notice.classList.add("hidden");
+          notice.classList.add('hidden');
         }, 3500);
       }
     }
 
     function renderClipboardCountdown() {
-      const notice = document.getElementById("clipboard-notice");
+      const notice = document.getElementById('clipboard-notice');
       if (!notice || !clipboardScrubDeadline) return;
       const secs = Math.max(0, Math.ceil((clipboardScrubDeadline - Date.now()) / 1000));
       clearTimeout(notice._hideTimeout);
-      notice.innerHTML = "";
-      const textSpan = document.createElement("span");
+      notice.innerHTML = '';
+      const textSpan = document.createElement('span');
       textSpan.textContent = `🔒 Secret copied — auto-clears from clipboard in ${secs}s`;
-      const clearBtn = document.createElement("button");
-      clearBtn.type = "button";
-      clearBtn.className = "btn btn-sm";
-      clearBtn.style.cssText = "padding: 2px 8px; font-size: 0.72rem;";
-      clearBtn.textContent = "Clear Now";
-      clearBtn.onclick = () => scrubClipboard("manual");
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'btn btn-sm';
+      clearBtn.style.cssText = 'padding: 2px 8px; font-size: 0.72rem;';
+      clearBtn.textContent = 'Clear Now';
+      clearBtn.onclick = () => scrubClipboard('manual');
       notice.appendChild(textSpan);
       notice.appendChild(clearBtn);
-      notice.classList.remove("hidden");
+      notice.classList.remove('hidden');
     }
 
     // Setup initial state
-    window.addEventListener("DOMContentLoaded", () => {
-      const textarea = document.getElementById("ciphertext-input");
+    window.addEventListener('DOMContentLoaded', () => {
+      const textarea = document.getElementById('ciphertext-input');
       if (EMBEDDED_CIPHERTEXT && EMBEDDED_CIPHERTEXT.length > 0) {
         textarea.value = EMBEDDED_CIPHERTEXT;
       } else {
         // In template mode (no embedded ciphertext), auto-expand alternative payload / DNS input
-        const customContainer = document.getElementById("custom-payload-container");
-        const toggleBtn = document.getElementById("toggle-custom-payload-btn");
-        if (customContainer) customContainer.classList.remove("hidden");
-        if (toggleBtn) toggleBtn.textContent = "Hide DNS / alternative payload";
+        const customContainer = document.getElementById('custom-payload-container');
+        const toggleBtn = document.getElementById('toggle-custom-payload-btn');
+        if (customContainer) customContainer.classList.remove('hidden');
+        if (toggleBtn) toggleBtn.textContent = 'Hide DNS / alternative payload';
       }
-      const dnsInput = document.getElementById("dns-domain-input");
+      const dnsInput = document.getElementById('dns-domain-input');
       if (dnsInput && RECOVERY_DNS_DOMAIN) {
         dnsInput.value = RECOVERY_DNS_DOMAIN;
       }
@@ -2364,16 +2364,16 @@ var qrcodegen;
      * Toggle password visibility
      */
     function togglePassphraseVisibility() {
-      const input = document.getElementById("passphrase-input");
-      const btn = document.getElementById("toggle-passphrase-btn");
-      if (input.type === "password") {
-        input.type = "text";
-        btn.textContent = "Hide";
-        btn.setAttribute("aria-pressed", "true");
+      const input = document.getElementById('passphrase-input');
+      const btn = document.getElementById('toggle-passphrase-btn');
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.textContent = 'Hide';
+        btn.setAttribute('aria-pressed', 'true');
       } else {
-        input.type = "password";
-        btn.textContent = "Show";
-        btn.setAttribute("aria-pressed", "false");
+        input.type = 'password';
+        btn.textContent = 'Show';
+        btn.setAttribute('aria-pressed', 'false');
       }
     }
 
@@ -2381,19 +2381,19 @@ var qrcodegen;
      * Live word counter for Diceware recovery phrase
      */
     function updateWordCount(val) {
-      const badge = document.getElementById("word-count-badge");
+      const badge = document.getElementById('word-count-badge');
       if (!badge) return;
-      const words = (val || "").trim().normalize("NFKC").split(/\s+/).filter(w => w.length > 0);
+      const words = (val || '').trim().normalize('NFKC').split(/\s+/).filter(w => w.length > 0);
       const count = words.length;
       if (count === 6) {
         badge.textContent = `✓ 6 / 6 words`;
-        badge.style.color = "#34d399";
+        badge.style.color = '#34d399';
       } else if (count > 6) {
         badge.textContent = `✓ ${count} words`;
-        badge.style.color = "#34d399";
+        badge.style.color = '#34d399';
       } else {
         badge.textContent = `${count} / 6 words`;
-        badge.style.color = "var(--text-muted)";
+        badge.style.color = 'var(--text-muted)';
       }
     }
 
@@ -2401,13 +2401,13 @@ var qrcodegen;
      * Toggle collapsible custom payload input
      */
     function toggleCustomPayload() {
-      const container = document.getElementById("custom-payload-container");
-      const btn = document.getElementById("toggle-custom-payload-btn");
+      const container = document.getElementById('custom-payload-container');
+      const btn = document.getElementById('toggle-custom-payload-btn');
       if (!container || !btn) return;
-      const isHidden = container.classList.toggle("hidden");
-      btn.textContent = isHidden ? "Fetch from DNS or paste alternative payload" : "Hide DNS / alternative payload";
+      const isHidden = container.classList.toggle('hidden');
+      btn.textContent = isHidden ? 'Fetch from DNS or paste alternative payload' : 'Hide DNS / alternative payload';
       if (!isHidden) {
-        const focusTarget = document.getElementById("dns-domain-input") || document.getElementById("ciphertext-input");
+        const focusTarget = document.getElementById('dns-domain-input') || document.getElementById('ciphertext-input');
         focusTarget?.focus();
       }
     }
@@ -2416,24 +2416,24 @@ var qrcodegen;
      * Fetch encrypted payload from DNS TXT record via DNS-over-HTTPS (DoH)
      */
     async function fetchPayloadFromDns() {
-      const domainInput = document.getElementById("dns-domain-input");
-      const rawDomain = (domainInput && domainInput.value ? domainInput.value.trim() : "") || RECOVERY_DNS_DOMAIN;
-      const domain = rawDomain ? rawDomain.trim() : "";
-      const btn = document.getElementById("fetch-dns-btn");
-      const status = document.getElementById("dns-status-msg");
-      const textarea = document.getElementById("ciphertext-input");
+      const domainInput = document.getElementById('dns-domain-input');
+      const rawDomain = (domainInput && domainInput.value ? domainInput.value.trim() : '') || RECOVERY_DNS_DOMAIN;
+      const domain = rawDomain ? rawDomain.trim() : '';
+      const btn = document.getElementById('fetch-dns-btn');
+      const status = document.getElementById('dns-status-msg');
+      const textarea = document.getElementById('ciphertext-input');
 
       if (!domain || !isValidDomain(domain)) {
-        showError("Enter a valid recovery DNS domain (e.g. sos.yourdomain.com) without https://.");
+        showError('Enter a valid recovery DNS domain (e.g. sos.yourdomain.com) without https://.');
         domainInput?.focus();
         return;
       }
       clearError();
 
       btn.disabled = true;
-      btn.textContent = "Querying...";
-      status.style.display = "block";
-      status.style.color = "var(--text-muted)";
+      btn.textContent = 'Querying...';
+      status.style.display = 'block';
+      status.style.color = 'var(--text-muted)';
       status.textContent = `Querying Cloudflare & Google DoH for ${domain}...`;
 
       const endpoints = [
@@ -2443,10 +2443,10 @@ var qrcodegen;
 
       let rawData = null;
       for (const url of endpoints) {
-        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const timeoutId = controller ? setTimeout(() => controller.abort(), 7000) : null;
         try {
-          const fetchOpts = { headers: { "Accept": "application/dns-json" } };
+          const fetchOpts = { headers: { 'Accept': 'application/dns-json' } };
           if (controller) fetchOpts.signal = controller.signal;
           const res = await fetch(url, fetchOpts);
           if (res.ok) {
@@ -2469,37 +2469,37 @@ var qrcodegen;
       }
 
       btn.disabled = false;
-      btn.textContent = "⚡ Fetch DNS";
+      btn.textContent = '⚡ Fetch DNS';
 
       if (!rawData) {
-        status.style.color = "var(--status-red-text)";
+        status.style.color = 'var(--status-red-text)';
         status.textContent = `Failed to retrieve TXT record for ${domain}.`;
         return;
       }
 
       // Concatenate any multi-chunk strings: "chunk1" "chunk2" ...
       const chunks = [...rawData.matchAll(/"([^"]*)"/g)].map(m => m[1]);
-      const ciphertext = chunks.length > 0 ? chunks.join("") : rawData.replace(/["\s]/g, "");
+      const ciphertext = chunks.length > 0 ? chunks.join('') : rawData.replace(/["\s]/g, '');
 
       textarea.value = ciphertext;
-      status.style.color = "#34d399";
+      status.style.color = '#34d399';
       status.textContent = `✓ Loaded ${ciphertext.length} chars from DNS (${domain})`;
-      document.getElementById("passphrase-input").focus();
+      document.getElementById('passphrase-input').focus();
     }
 
     /**
      * Display error banner
      */
     function showError(msg) {
-      const errEl = document.getElementById("error-message");
+      const errEl = document.getElementById('error-message');
       errEl.textContent = msg;
-      errEl.style.display = "block";
+      errEl.style.display = 'block';
     }
 
     function clearError() {
-      const errEl = document.getElementById("error-message");
-      errEl.textContent = "";
-      errEl.style.display = "none";
+      const errEl = document.getElementById('error-message');
+      errEl.textContent = '';
+      errEl.style.display = 'none';
     }
 
     /**
@@ -2529,7 +2529,7 @@ var qrcodegen;
         clipboardCountdownInterval = setInterval(renderClipboardCountdown, 1000);
         clipboardScrubTimer = setTimeout(() => {
           if (document.hasFocus()) {
-            scrubClipboard("timeout");
+            scrubClipboard('timeout');
           } else {
             pendingClipboardScrub = true; // Scrub as soon as tab regains focus
           }
@@ -2540,13 +2540,13 @@ var qrcodegen;
             buttonEl.dataset.originalLabel = buttonEl.textContent;
           }
           clearTimeout(buttonEl._copyResetTimer);
-          buttonEl.textContent = "✓ Copied! (clears in 45s)";
-          buttonEl.classList.add("copied");
+          buttonEl.textContent = '✓ Copied! (clears in 45s)';
+          buttonEl.classList.add('copied');
           buttonEl._copyResetTimer = setTimeout(() => {
             if (buttonEl.dataset.originalLabel) {
               buttonEl.textContent = buttonEl.dataset.originalLabel;
             }
-            buttonEl.classList.remove("copied");
+            buttonEl.classList.remove('copied');
             buttonEl._copyResetTimer = null;
           }, 2000);
         }
@@ -2554,17 +2554,17 @@ var qrcodegen;
     }
 
     function fallbackCopy(text) {
-      const textArea = document.createElement("textarea");
+      const textArea = document.createElement('textarea');
       textArea.value = text;
-      textArea.style.position = "fixed";
-      textArea.style.left = "-999999px";
-      textArea.style.top = "-999999px";
+      textArea.style.position = 'fixed';
+      textArea.style.left = '-999999px';
+      textArea.style.top = '-999999px';
       document.body.appendChild(textArea);
       textArea.focus();
       textArea.select();
       let ok = false;
       try {
-        ok = document.execCommand("copy");
+        ok = document.execCommand('copy');
       } catch (err) {
         ok = false;
       }
@@ -2577,28 +2577,28 @@ var qrcodegen;
      */
     async function decryptVault() {
       clearError();
-      const rawPassphrase = document.getElementById("passphrase-input").value;
-      const passphrase = rawPassphrase ? rawPassphrase.trim().normalize("NFKC").replace(/\s+/g, " ") : "";
-      const customCiphertext = document.getElementById("ciphertext-input").value.trim();
+      const rawPassphrase = document.getElementById('passphrase-input').value;
+      const passphrase = rawPassphrase ? rawPassphrase.trim().normalize('NFKC').replace(/\s+/g, ' ') : '';
+      const customCiphertext = document.getElementById('ciphertext-input').value.trim();
       const ciphertextB64 = customCiphertext || EMBEDDED_CIPHERTEXT;
 
       if (!passphrase || passphrase.length === 0) {
-        showError("Please enter your Diceware passphrase.");
+        showError('Please enter your Diceware passphrase.');
         return;
       }
 
       if (!ciphertextB64 || ciphertextB64.length === 0) {
-        showError("No encrypted payload provided. Please enter ciphertext.");
+        showError('No encrypted payload provided. Please enter ciphertext.');
         return;
       }
 
-      const decryptBtn = document.getElementById("decrypt-btn");
-      const btnText = document.getElementById("btn-text");
-      const btnSpinner = document.getElementById("btn-spinner");
+      const decryptBtn = document.getElementById('decrypt-btn');
+      const btnText = document.getElementById('btn-text');
+      const btnSpinner = document.getElementById('btn-spinner');
 
       decryptBtn.disabled = true;
-      btnSpinner.classList.remove("hidden");
-      btnText.textContent = "Unlocking...";
+      btnSpinner.classList.remove('hidden');
+      btnText.textContent = 'Unlocking...';
 
       // Allow DOM to update spinner before heavy crypto execution
       setTimeout(async () => {
@@ -2610,23 +2610,23 @@ var qrcodegen;
 
           // Scope sessionStorage key by canaryCode
           if (payload.metadata && payload.metadata.canaryCode) {
-            vaultSessionStorageKey = "recovery_used_codes_" + payload.metadata.canaryCode;
+            vaultSessionStorageKey = 'recovery_used_codes_' + payload.metadata.canaryCode;
           }
 
           renderVault(payload);
 
           // Switch screen
-          document.getElementById("lock-screen").classList.add("hidden");
-          document.getElementById("vault-screen").classList.remove("hidden");
-          window.scrollTo({ top: 0, behavior: "smooth" });
+          document.getElementById('lock-screen').classList.add('hidden');
+          document.getElementById('vault-screen').classList.remove('hidden');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
 
         } catch (err) {
-          console.error("Decryption error:", err);
-          showError("Decryption failed. Incorrect passphrase or corrupted ciphertext.");
+          console.error('Decryption error:', err);
+          showError('Decryption failed. Incorrect passphrase or corrupted ciphertext.');
         } finally {
           decryptBtn.disabled = false;
-          btnSpinner.classList.add("hidden");
-          btnText.textContent = "Unlock Vault";
+          btnSpinner.classList.add('hidden');
+          btnText.textContent = 'Unlock Vault';
         }
       }, 20);
     }
@@ -2636,7 +2636,7 @@ var qrcodegen;
      * maintaining full backward compatibility with legacy single-service payloads.
      */
     function normalizeVaultPayload(payload) {
-      if (!payload || typeof payload !== "object") {
+      if (!payload || typeof payload !== 'object') {
         return { metadata: {}, items: [] };
       }
       const res = { ...payload };
@@ -2644,38 +2644,38 @@ var qrcodegen;
         res.items = [];
         if (res.onePassword && (res.onePassword.email || res.onePassword.secretKey)) {
           res.items.push({
-            id: "legacy-op",
-            type: "password_manager",
-            title: "1Password Root of Trust",
-            service: "1Password",
-            email: res.onePassword.email || "",
-            secretKey: res.onePassword.secretKey || "",
-            hint: res.onePassword.accountKeyHint || "",
-            instructions: "1. Open https://my.1password.com in a clean browser tab.\n2. Paste Account Email and Secret Key.\n3. Type your memorized Master Password to restore access."
+            id: 'legacy-op',
+            type: 'password_manager',
+            title: '1Password Root of Trust',
+            service: '1Password',
+            email: res.onePassword.email || '',
+            secretKey: res.onePassword.secretKey || '',
+            hint: res.onePassword.accountKeyHint || '',
+            instructions: '1. Open https://my.1password.com in a clean browser tab.\n2. Paste Account Email and Secret Key.\n3. Type your memorized Master Password to restore access.'
           });
         }
         if (Array.isArray(res.googleBackupCodes) && res.googleBackupCodes.length > 0) {
           res.items.push({
-            id: "legacy-codes",
-            type: "backup_codes",
-            title: "Google 2SV Backup Codes",
-            service: "Google",
+            id: 'legacy-codes',
+            type: 'backup_codes',
+            title: 'Google 2SV Backup Codes',
+            service: 'Google',
             codes: res.googleBackupCodes
           });
         }
-        if (res.totpSeeds && typeof res.totpSeeds === "object" && Object.keys(res.totpSeeds).length > 0) {
+        if (res.totpSeeds && typeof res.totpSeeds === 'object' && Object.keys(res.totpSeeds).length > 0) {
           res.items.push({
-            id: "legacy-totp",
-            type: "totp_group",
-            title: "Live Authenticator (TOTP)",
+            id: 'legacy-totp',
+            type: 'totp_group',
+            title: 'Live Authenticator (TOTP)',
             seeds: res.totpSeeds
           });
         }
         if (res.notes) {
           res.items.push({
-            id: "legacy-notes",
-            type: "notes",
-            title: "Emergency Instructions & Contacts",
+            id: 'legacy-notes',
+            type: 'notes',
+            title: 'Emergency Instructions & Contacts',
             content: res.notes
           });
         }
@@ -2685,7 +2685,7 @@ var qrcodegen;
 
     function sanitizeCardId(rawId, fallback) {
       if (!rawId) return fallback;
-      const clean = String(rawId).replace(/[^a-zA-Z0-9_-]/g, "");
+      const clean = String(rawId).replace(/[^a-zA-Z0-9_-]/g, '');
       return clean || fallback;
     }
 
@@ -2711,9 +2711,9 @@ var qrcodegen;
 
       renderStalenessBanner(payload.metadata);
 
-      const container = document.getElementById("vault-cards-container");
+      const container = document.getElementById('vault-cards-container');
       if (!container) return;
-      container.innerHTML = "";
+      container.innerHTML = '';
 
       if (totpInterval) {
         clearInterval(totpInterval);
@@ -2736,7 +2736,7 @@ var qrcodegen;
         if (cardEl) {
           container.appendChild(cardEl);
         }
-        if (item.type === "totp_group" || item.type === "totp") {
+        if (item.type === 'totp_group' || item.type === 'totp') {
           hasTotp = true;
         }
       });
@@ -2751,45 +2751,45 @@ var qrcodegen;
      * Staleness banner evaluation & formatting
      */
     function renderStalenessBanner(metadata) {
-      const bannerEl = document.getElementById("staleness-banner");
-      const iconEl = document.getElementById("banner-icon");
-      const headlineEl = document.getElementById("banner-headline");
-      const badgeEl = document.getElementById("banner-badge");
-      const messageEl = document.getElementById("banner-message");
-      const genAtEl = document.getElementById("meta-generated-at");
-      const ageEl = document.getElementById("meta-vault-age");
-      const staleLimitEl = document.getElementById("meta-stale-limit");
-      const canaryEl = document.getElementById("meta-canary-code");
+      const bannerEl = document.getElementById('staleness-banner');
+      const iconEl = document.getElementById('banner-icon');
+      const headlineEl = document.getElementById('banner-headline');
+      const badgeEl = document.getElementById('banner-badge');
+      const messageEl = document.getElementById('banner-message');
+      const genAtEl = document.getElementById('meta-generated-at');
+      const ageEl = document.getElementById('meta-vault-age');
+      const staleLimitEl = document.getElementById('meta-stale-limit');
+      const canaryEl = document.getElementById('meta-canary-code');
 
       if (!metadata) {
         metadata = {};
       }
 
       const generatedAtStr = metadata.generatedAt;
-      const staleAfterMonths = typeof metadata.staleAfterMonths === "number" ? metadata.staleAfterMonths : 6;
-      const canaryCode = metadata.canaryCode || "N/A";
+      const staleAfterMonths = typeof metadata.staleAfterMonths === 'number' ? metadata.staleAfterMonths : 6;
+      const canaryCode = metadata.canaryCode || 'N/A';
 
       canaryEl.textContent = canaryCode;
       staleLimitEl.textContent = `${staleAfterMonths} Months`;
 
       const genDate = generatedAtStr ? new Date(generatedAtStr) : null;
       if (!genDate || Number.isNaN(genDate.getTime())) {
-        bannerEl.className = "banner banner-expiring";
-        badgeEl.className = "banner-badge badge-expiring";
-        badgeEl.textContent = "Unknown Age";
-        iconEl.textContent = "⚠️";
-        headlineEl.textContent = generatedAtStr ? "Vault Generation Date Invalid" : "Vault Generation Date Missing";
+        bannerEl.className = 'banner banner-expiring';
+        badgeEl.className = 'banner-badge badge-expiring';
+        badgeEl.textContent = 'Unknown Age';
+        iconEl.textContent = '⚠️';
+        headlineEl.textContent = generatedAtStr ? 'Vault Generation Date Invalid' : 'Vault Generation Date Missing';
         messageEl.textContent = generatedAtStr
-          ? "Generation timestamp in payload metadata is invalid. Treat codes with caution."
-          : "No generation timestamp found in payload metadata. Treat codes with caution.";
-        genAtEl.textContent = generatedAtStr ? "Invalid" : "Unknown";
-        ageEl.textContent = "Unknown";
+          ? 'Generation timestamp in payload metadata is invalid. Treat codes with caution.'
+          : 'No generation timestamp found in payload metadata. Treat codes with caution.';
+        genAtEl.textContent = generatedAtStr ? 'Invalid' : 'Unknown';
+        ageEl.textContent = 'Unknown';
         return;
       }
 
       const now = new Date();
-      
-      genAtEl.textContent = genDate.toISOString().replace("T", " ").substring(0, 19) + " UTC";
+
+      genAtEl.textContent = genDate.toISOString().replace('T', ' ').substring(0, 19) + ' UTC';
 
       const diffMs = now.getTime() - genDate.getTime();
       const diffDays = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
@@ -2805,27 +2805,27 @@ var qrcodegen;
       // Classify staleness
       if (daysUntilStale < 0) {
         // STALE / EXPIRED
-        bannerEl.className = "banner banner-stale";
-        badgeEl.className = "banner-badge badge-stale";
-        badgeEl.textContent = "STALE / EXPIRED";
-        iconEl.textContent = "⚠️";
-        headlineEl.textContent = "CRITICAL: Recovery Vault is Stale";
+        bannerEl.className = 'banner banner-stale';
+        badgeEl.className = 'banner-badge badge-stale';
+        badgeEl.textContent = 'STALE / EXPIRED';
+        iconEl.textContent = '⚠️';
+        headlineEl.textContent = 'CRITICAL: Recovery Vault is Stale';
         messageEl.textContent = `This recovery payload was generated ${diffDays} days ago (${diffMonths} months ago), which exceeds the ${staleAfterMonths}-month freshness limit (expired ${Math.abs(daysUntilStale)} days ago on ${expireDate.toISOString().substring(0, 10)}). Single-use Google backup codes or credentials may have been invalidated or rotated!`;
       } else if (daysUntilStale <= 30) {
         // EXPIRING SOON
-        bannerEl.className = "banner banner-expiring";
-        badgeEl.className = "banner-badge badge-expiring";
-        badgeEl.textContent = "EXPIRING SOON";
-        iconEl.textContent = "⏳";
-        headlineEl.textContent = "Warning: Recovery Vault Expiring Soon";
+        bannerEl.className = 'banner banner-expiring';
+        badgeEl.className = 'banner-badge badge-expiring';
+        badgeEl.textContent = 'EXPIRING SOON';
+        iconEl.textContent = '⏳';
+        headlineEl.textContent = 'Warning: Recovery Vault Expiring Soon';
         messageEl.textContent = `Payload is ${diffDays} days old and will become stale in ${daysUntilStale} days (on ${expireDate.toISOString().substring(0, 10)}). Refresh your backup codes promptly once recovered.`;
       } else {
         // FRESH
-        bannerEl.className = "banner banner-fresh";
-        badgeEl.className = "banner-badge badge-fresh";
-        badgeEl.textContent = "FRESH";
-        iconEl.textContent = "✓";
-        headlineEl.textContent = "Vault Is Fresh and Valid";
+        bannerEl.className = 'banner banner-fresh';
+        badgeEl.className = 'banner-badge badge-fresh';
+        badgeEl.textContent = 'FRESH';
+        iconEl.textContent = '✓';
+        headlineEl.textContent = 'Vault Is Fresh and Valid';
         messageEl.textContent = `Payload was generated ${diffDays} days ago. Configured staleness threshold is ${staleAfterMonths} months (${daysUntilStale} days remaining until ${expireDate.toISOString().substring(0, 10)}).`;
       }
     }
@@ -2834,7 +2834,7 @@ var qrcodegen;
     const usedBackupCodesMap = new Map();
 
     function getCardSessionKey(cardId) {
-      const canary = currentPayload?.metadata?.canaryCode || "vault";
+      const canary = currentPayload?.metadata?.canaryCode || 'vault';
       return `recovery_used_codes_${canary}_${cardId}`;
     }
 
@@ -2848,7 +2848,7 @@ var qrcodegen;
         if (stored) {
           return filterValid(JSON.parse(stored));
         }
-        if (cardId === "legacy-codes" && vaultSessionStorageKey) {
+        if (cardId === 'legacy-codes' && vaultSessionStorageKey) {
           const legacy = sessionStorage.getItem(vaultSessionStorageKey);
           if (legacy) return filterValid(JSON.parse(legacy));
         }
@@ -2867,15 +2867,15 @@ var qrcodegen;
      */
     function renderPasswordManagerCard(item, cardIndex) {
       const cardId = getUniqueCardId(item.id, `pm-${cardIndex}`);
-      const card = document.createElement("section");
-      card.className = "card";
+      const card = document.createElement('section');
+      card.className = 'card';
       card.id = `card-${cardId}`;
 
-      const title = item.title || (item.service ? `Root of Trust: ${item.service}` : "Password Manager");
-      const service = item.service || "Primary Vault";
+      const title = item.title || (item.service ? `Root of Trust: ${item.service}` : 'Password Manager');
+      const service = item.service || 'Primary Vault';
 
-      const header = document.createElement("div");
-      header.className = "card-header";
+      const header = document.createElement('div');
+      header.className = 'card-header';
       header.innerHTML = `
         <div class="card-title">
           <span>🔑</span> ${escapeHtml(title)}
@@ -2885,46 +2885,46 @@ var qrcodegen;
       card.appendChild(header);
 
       if (item.email) {
-        const box = document.createElement("div");
-        box.className = "cred-box";
+        const box = document.createElement('div');
+        box.className = 'cred-box';
         box.innerHTML = `
           <div class="cred-content">
             <div class="cred-label">Account Email / Username</div>
             <div class="cred-value">${escapeHtml(item.email)}</div>
           </div>
         `;
-        const copyBtn = document.createElement("button");
-        copyBtn.type = "button";
-        copyBtn.className = "btn btn-sm btn-copy";
-        copyBtn.textContent = "Copy";
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'btn btn-sm btn-copy';
+        copyBtn.textContent = 'Copy';
         copyBtn.onclick = function() { copyValue(this, item.email); };
         box.appendChild(copyBtn);
         card.appendChild(box);
       }
 
       if (item.secretKey) {
-        const box = document.createElement("div");
-        box.className = "cred-box";
+        const box = document.createElement('div');
+        box.className = 'cred-box';
         box.innerHTML = `
           <div class="cred-content">
             <div class="cred-label">Secret Key / Master Key Token</div>
             <div class="cred-value secret-key-value">${escapeHtml(item.secretKey)}</div>
           </div>
         `;
-        const actions = document.createElement("div");
-        actions.style.display = "flex";
-        actions.style.gap = "8px";
+        const actions = document.createElement('div');
+        actions.style.display = 'flex';
+        actions.style.gap = '8px';
 
-        const qrBtn = document.createElement("button");
-        qrBtn.type = "button";
-        qrBtn.className = "btn btn-sm btn-copy";
-        qrBtn.textContent = "📱 QR";
+        const qrBtn = document.createElement('button');
+        qrBtn.type = 'button';
+        qrBtn.className = 'btn btn-sm btn-copy';
+        qrBtn.textContent = '📱 QR';
         qrBtn.onclick = function() { showQR(item.secretKey); };
 
-        const copyBtn = document.createElement("button");
-        copyBtn.type = "button";
-        copyBtn.className = "btn btn-sm btn-copy";
-        copyBtn.textContent = "Copy";
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'btn btn-sm btn-copy';
+        copyBtn.textContent = 'Copy';
         copyBtn.onclick = function() { copyValue(this, item.secretKey); };
 
         actions.appendChild(qrBtn);
@@ -2934,26 +2934,26 @@ var qrcodegen;
       }
 
       if (item.hint) {
-        const box = document.createElement("div");
-        box.className = "cred-box";
+        const box = document.createElement('div');
+        box.className = 'cred-box';
         box.innerHTML = `
           <div class="cred-content">
             <div class="cred-label">Account / Key Hint</div>
             <div class="cred-value">${escapeHtml(item.hint)}</div>
           </div>
         `;
-        const copyBtn = document.createElement("button");
-        copyBtn.type = "button";
-        copyBtn.className = "btn btn-sm btn-copy";
-        copyBtn.textContent = "Copy";
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'btn btn-sm btn-copy';
+        copyBtn.textContent = 'Copy';
         copyBtn.onclick = function() { copyValue(this, item.hint); };
         box.appendChild(copyBtn);
         card.appendChild(box);
       }
 
       if (item.instructions) {
-        const instBox = document.createElement("div");
-        instBox.className = "instructions-box";
+        const instBox = document.createElement('div');
+        instBox.className = 'instructions-box';
         instBox.innerHTML = `<strong>Sign-in Instructions:</strong><div style="margin-top: 6px; white-space: pre-wrap;">${escapeHtml(item.instructions)}</div>`;
         card.appendChild(instBox);
       }
@@ -2966,12 +2966,12 @@ var qrcodegen;
      */
     function renderBackupCodesCard(item, cardIndex) {
       const cardId = getUniqueCardId(item.id, `codes-${cardIndex}`);
-      const card = document.createElement("section");
-      card.className = "card";
+      const card = document.createElement('section');
+      card.className = 'card';
       card.id = `card-${cardId}`;
 
-      const title = item.title || (item.service ? `${item.service} Backup Codes` : "Emergency Backup Codes");
-      const service = item.service || "Single-Use Emergency Authenticator";
+      const title = item.title || (item.service ? `${item.service} Backup Codes` : 'Emergency Backup Codes');
+      const service = item.service || 'Single-Use Emergency Authenticator';
       const codes = Array.isArray(item.codes) ? item.codes.map(c => String(c)) : [];
 
       if (!usedBackupCodesMap.has(cardId)) {
@@ -2979,8 +2979,8 @@ var qrcodegen;
       }
       const usedSet = usedBackupCodesMap.get(cardId);
 
-      const header = document.createElement("div");
-      header.className = "card-header";
+      const header = document.createElement('div');
+      header.className = 'card-header';
       header.innerHTML = `
         <div class="card-title">
           <span>🛡️</span> ${escapeHtml(title)}
@@ -2989,34 +2989,34 @@ var qrcodegen;
       `;
       card.appendChild(header);
 
-      const desc = document.createElement("p");
-      desc.style.cssText = "font-size: 0.825rem; color: var(--text-secondary); margin-bottom: 14px;";
+      const desc = document.createElement('p');
+      desc.style.cssText = 'font-size: 0.825rem; color: var(--text-secondary); margin-bottom: 14px;';
       desc.innerHTML = `Each backup code can only be used once. Click any code or its checkbox to strike it through as <strong>USED</strong> so you don't burn recovery attempts.`;
       card.appendChild(desc);
 
-      const trackerHeader = document.createElement("div");
-      trackerHeader.className = "tracker-header";
+      const trackerHeader = document.createElement('div');
+      trackerHeader.className = 'tracker-header';
 
-      const counterDiv = document.createElement("div");
-      counterDiv.className = "tracker-counter";
+      const counterDiv = document.createElement('div');
+      counterDiv.className = 'tracker-counter';
       const remCount = codes.length - usedSet.size;
       counterDiv.innerHTML = `Remaining Unused: <span id="rem-count-${cardId}" class="tracker-counter-num">${remCount}</span> / <span id="tot-count-${cardId}">${codes.length}</span>`;
 
-      const trackerActions = document.createElement("div");
-      trackerActions.className = "tracker-actions";
+      const trackerActions = document.createElement('div');
+      trackerActions.className = 'tracker-actions';
 
-      const copyNextBtn = document.createElement("button");
-      copyNextBtn.type = "button";
-      copyNextBtn.className = "btn btn-sm btn-primary";
+      const copyNextBtn = document.createElement('button');
+      copyNextBtn.type = 'button';
+      copyNextBtn.className = 'btn btn-sm btn-primary';
       copyNextBtn.id = `copy-next-btn-${cardId}`;
-      copyNextBtn.textContent = remCount === 0 && codes.length > 0 ? "No Unused Codes Left" : "⚡ Copy Next Unused Code";
+      copyNextBtn.textContent = remCount === 0 && codes.length > 0 ? 'No Unused Codes Left' : '⚡ Copy Next Unused Code';
       copyNextBtn.disabled = remCount === 0 && codes.length > 0;
       copyNextBtn.onclick = function() { copyNextUnusedCodeForCard(this, cardId, codes); };
 
-      const resetBtn = document.createElement("button");
-      resetBtn.type = "button";
-      resetBtn.className = "btn btn-sm";
-      resetBtn.textContent = "↺ Reset Tracker";
+      const resetBtn = document.createElement('button');
+      resetBtn.type = 'button';
+      resetBtn.className = 'btn btn-sm';
+      resetBtn.textContent = '↺ Reset Tracker';
       resetBtn.onclick = function() { resetCodeStrikesForCard(cardId, codes); };
 
       trackerActions.appendChild(copyNextBtn);
@@ -3025,8 +3025,8 @@ var qrcodegen;
       trackerHeader.appendChild(trackerActions);
       card.appendChild(trackerHeader);
 
-      const grid = document.createElement("div");
-      grid.className = "codes-grid";
+      const grid = document.createElement('div');
+      grid.className = 'codes-grid';
       grid.id = `codes-grid-${cardId}`;
 
       if (codes.length === 0) {
@@ -3034,29 +3034,29 @@ var qrcodegen;
       } else {
         codes.forEach((code, index) => {
           const isUsed = usedSet.has(index);
-          const codeCard = document.createElement("div");
+          const codeCard = document.createElement('div');
           codeCard.className = `code-card ${isUsed ? "used" : ""}`;
           codeCard.id = `code-card-${cardId}-${index}`;
 
-          const left = document.createElement("div");
-          left.className = "code-left";
+          const left = document.createElement('div');
+          left.className = 'code-left';
 
-          const cb = document.createElement("input");
-          cb.type = "checkbox";
-          cb.className = "code-checkbox";
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.className = 'code-checkbox';
           cb.checked = isUsed;
-          cb.title = "Mark as used";
-          cb.addEventListener("click", (e) => {
+          cb.title = 'Mark as used';
+          cb.addEventListener('click', (e) => {
             e.stopPropagation();
             toggleCodeUsedForCard(cardId, index, codes);
           });
 
-          const idxLabel = document.createElement("span");
-          idxLabel.className = "code-index";
+          const idxLabel = document.createElement('span');
+          idxLabel.className = 'code-index';
           idxLabel.textContent = `#${index + 1}`;
 
-          const digits = document.createElement("span");
-          digits.className = "code-digits";
+          const digits = document.createElement('span');
+          digits.className = 'code-digits';
           const formatted = code.length === 8 ? `${code.slice(0, 4)} ${code.slice(4)}` : code;
           digits.textContent = formatted;
 
@@ -3064,16 +3064,16 @@ var qrcodegen;
           left.appendChild(idxLabel);
           left.appendChild(digits);
 
-          const copyBtn = document.createElement("button");
-          copyBtn.type = "button";
-          copyBtn.className = "btn btn-sm btn-copy";
-          copyBtn.textContent = "Copy";
-          copyBtn.addEventListener("click", (e) => {
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'btn btn-sm btn-copy';
+          copyBtn.textContent = 'Copy';
+          copyBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             copyValue(copyBtn, code);
           });
 
-          codeCard.addEventListener("click", () => {
+          codeCard.addEventListener('click', () => {
             toggleCodeUsedForCard(cardId, index, codes);
           });
 
@@ -3099,12 +3099,12 @@ var qrcodegen;
 
       const cardEl = document.getElementById(`code-card-${cardId}-${index}`);
       if (cardEl) {
-        const cb = cardEl.querySelector(".code-checkbox");
+        const cb = cardEl.querySelector('.code-checkbox');
         if (usedSet.has(index)) {
-          cardEl.classList.add("used");
+          cardEl.classList.add('used');
           if (cb) cb.checked = true;
         } else {
-          cardEl.classList.remove("used");
+          cardEl.classList.remove('used');
           if (cb) cb.checked = false;
         }
       }
@@ -3124,12 +3124,12 @@ var qrcodegen;
       if (nextBtn) {
         if (remaining === 0 && codes.length > 0) {
           nextBtn.disabled = true;
-          nextBtn.textContent = "No Unused Codes Left";
-          nextBtn.dataset.originalLabel = "No Unused Codes Left";
+          nextBtn.textContent = 'No Unused Codes Left';
+          nextBtn.dataset.originalLabel = 'No Unused Codes Left';
         } else {
           nextBtn.disabled = false;
-          nextBtn.textContent = "⚡ Copy Next Unused Code";
-          nextBtn.dataset.originalLabel = "⚡ Copy Next Unused Code";
+          nextBtn.textContent = '⚡ Copy Next Unused Code';
+          nextBtn.dataset.originalLabel = '⚡ Copy Next Unused Code';
         }
       }
     }
@@ -3138,7 +3138,7 @@ var qrcodegen;
       const usedSet = usedBackupCodesMap.get(cardId) || new Set();
       const nextIndex = codes.findIndex((_, idx) => !usedSet.has(idx));
       if (nextIndex === -1) {
-        alert("All backup codes for this service are marked as USED!");
+        alert('All backup codes for this service are marked as USED!');
         return;
       }
       const nextCode = codes[nextIndex];
@@ -3146,10 +3146,10 @@ var qrcodegen;
 
       const targetEl = document.getElementById(`code-card-${cardId}-${nextIndex}`);
       if (targetEl) {
-        targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
-        targetEl.style.outline = "2px solid #ffffff";
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        targetEl.style.outline = '2px solid #ffffff';
         setTimeout(() => {
-          targetEl.style.outline = "";
+          targetEl.style.outline = '';
         }, 1500);
       }
     }
@@ -3157,14 +3157,14 @@ var qrcodegen;
     function resetCodeStrikesForCard(cardId, codes) {
       const usedSet = usedBackupCodesMap.get(cardId);
       if (!usedSet || usedSet.size === 0) return;
-      if (confirm("Reset all backup code strikethrough marks for this card?")) {
+      if (confirm('Reset all backup code strikethrough marks for this card?')) {
         usedSet.clear();
         saveUsedCodesForCard(cardId, usedSet);
         codes.forEach((_, index) => {
           const cardEl = document.getElementById(`code-card-${cardId}-${index}`);
           if (cardEl) {
-            cardEl.classList.remove("used");
-            const cb = cardEl.querySelector(".code-checkbox");
+            cardEl.classList.remove('used');
+            const cb = cardEl.querySelector('.code-checkbox');
             if (cb) cb.checked = false;
           }
         });
@@ -3177,16 +3177,16 @@ var qrcodegen;
      */
     function renderSeedPhraseCard(item, cardIndex) {
       const cardId = getUniqueCardId(item.id, `seed-${cardIndex}`);
-      const card = document.createElement("section");
-      card.className = "card";
+      const card = document.createElement('section');
+      card.className = 'card';
       card.id = `card-${cardId}`;
 
-      const title = item.title || (item.service ? `${item.service} Seed Phrase` : "BIP-39 Recovery Phrase");
-      const service = item.service || "Mnemonic Phrase";
-      const words = (item.phrase || "").trim().split(/\s+/).filter(w => w.length > 0);
+      const title = item.title || (item.service ? `${item.service} Seed Phrase` : 'BIP-39 Recovery Phrase');
+      const service = item.service || 'Mnemonic Phrase';
+      const words = (item.phrase || '').trim().split(/\s+/).filter(w => w.length > 0);
 
-      const header = document.createElement("div");
-      header.className = "card-header";
+      const header = document.createElement('div');
+      header.className = 'card-header';
       header.innerHTML = `
         <div class="card-title">
           <span>🌱</span> ${escapeHtml(title)}
@@ -3198,35 +3198,35 @@ var qrcodegen;
       `;
       card.appendChild(header);
 
-      const actionsBar = document.createElement("div");
-      actionsBar.style.cssText = "display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;";
+      const actionsBar = document.createElement('div');
+      actionsBar.style.cssText = 'display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;';
 
-      const leftNotice = document.createElement("span");
-      leftNotice.style.cssText = "font-size: 0.825rem; color: var(--text-secondary);";
-      leftNotice.textContent = "Keep offline. Numbered BIP-39 mnemonic recovery words:";
+      const leftNotice = document.createElement('span');
+      leftNotice.style.cssText = 'font-size: 0.825rem; color: var(--text-secondary);';
+      leftNotice.textContent = 'Keep offline. Numbered BIP-39 mnemonic recovery words:';
 
-      const btnGroup = document.createElement("div");
-      btnGroup.style.cssText = "display: flex; gap: 8px;";
+      const btnGroup = document.createElement('div');
+      btnGroup.style.cssText = 'display: flex; gap: 8px;';
 
       let masked = true;
-      const toggleBtn = document.createElement("button");
-      toggleBtn.type = "button";
-      toggleBtn.className = "btn btn-sm";
-      toggleBtn.textContent = "👁️ Reveal Words";
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'btn btn-sm';
+      toggleBtn.textContent = '👁️ Reveal Words';
       toggleBtn.onclick = function() {
         masked = !masked;
-        card.querySelectorAll(".seed-word").forEach(el => {
-          if (masked) el.classList.add("masked");
-          else el.classList.remove("masked");
+        card.querySelectorAll('.seed-word').forEach(el => {
+          if (masked) el.classList.add('masked');
+          else el.classList.remove('masked');
         });
-        toggleBtn.textContent = masked ? "👁️ Reveal Words" : "🙈 Hide Words";
+        toggleBtn.textContent = masked ? '👁️ Reveal Words' : '🙈 Hide Words';
       };
 
-      const copyBtn = document.createElement("button");
-      copyBtn.type = "button";
-      copyBtn.className = "btn btn-sm btn-copy";
-      copyBtn.textContent = "📋 Copy Full Phrase";
-      copyBtn.onclick = function() { copyValue(this, words.join(" ")); };
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'btn btn-sm btn-copy';
+      copyBtn.textContent = '📋 Copy Full Phrase';
+      copyBtn.onclick = function() { copyValue(this, words.join(' ')); };
 
       btnGroup.appendChild(toggleBtn);
       btnGroup.appendChild(copyBtn);
@@ -3234,13 +3234,13 @@ var qrcodegen;
       actionsBar.appendChild(btnGroup);
       card.appendChild(actionsBar);
 
-      const grid = document.createElement("div");
-      grid.className = "seed-grid";
+      const grid = document.createElement('div');
+      grid.className = 'seed-grid';
 
       words.forEach((word, idx) => {
-        const chip = document.createElement("div");
-        chip.className = "seed-chip";
-        const idxFormatted = String(idx + 1).padStart(2, "0");
+        const chip = document.createElement('div');
+        chip.className = 'seed-chip';
+        const idxFormatted = String(idx + 1).padStart(2, '0');
         chip.innerHTML = `<span class="seed-idx">${idxFormatted}</span><span class="seed-word masked">${escapeHtml(word)}</span>`;
         grid.appendChild(chip);
       });
@@ -3254,15 +3254,15 @@ var qrcodegen;
      */
     function renderKeyValueCard(item, cardIndex) {
       const cardId = getUniqueCardId(item.id, `kv-${cardIndex}`);
-      const card = document.createElement("section");
-      card.className = "card";
+      const card = document.createElement('section');
+      card.className = 'card';
       card.id = `card-${cardId}`;
 
-      const title = item.title || "Custom Secrets & Keys";
-      const service = item.service || "Credentials";
+      const title = item.title || 'Custom Secrets & Keys';
+      const service = item.service || 'Credentials';
 
-      const header = document.createElement("div");
-      header.className = "card-header";
+      const header = document.createElement('div');
+      header.className = 'card-header';
       header.innerHTML = `
         <div class="card-title">
           <span>🔐</span> ${escapeHtml(title)}
@@ -3271,13 +3271,13 @@ var qrcodegen;
       `;
       card.appendChild(header);
 
-      const list = document.createElement("div");
-      list.className = "kv-list";
+      const list = document.createElement('div');
+      list.className = 'kv-list';
 
       let entries = [];
       if (Array.isArray(item.entries)) {
         entries = item.entries;
-      } else if (item.entries && typeof item.entries === "object") {
+      } else if (item.entries && typeof item.entries === 'object') {
         entries = Object.entries(item.entries).map(([k, v]) => ({ label: k, value: String(v) }));
       }
 
@@ -3285,31 +3285,31 @@ var qrcodegen;
         list.innerHTML = '<div style="color: var(--text-muted); font-size: 0.875rem;">No key-value entries.</div>';
       } else {
         entries.forEach((entry, idx) => {
-          const row = document.createElement("div");
-          row.className = "kv-box";
+          const row = document.createElement('div');
+          row.className = 'kv-box';
 
-          const content = document.createElement("div");
-          content.className = "kv-content";
+          const content = document.createElement('div');
+          content.className = 'kv-content';
 
-          const label = document.createElement("div");
-          label.className = "kv-label";
+          const label = document.createElement('div');
+          label.className = 'kv-label';
           label.textContent = entry.label || entry.key || `Entry #${idx + 1}`;
 
-          const val = document.createElement("div");
-          val.className = "kv-value";
-          val.textContent = entry.value || "";
+          const val = document.createElement('div');
+          val.className = 'kv-value';
+          val.textContent = entry.value || '';
 
           content.appendChild(label);
           content.appendChild(val);
 
-          const actions = document.createElement("div");
-          actions.className = "kv-actions";
+          const actions = document.createElement('div');
+          actions.className = 'kv-actions';
 
-          const copyBtn = document.createElement("button");
-          copyBtn.type = "button";
-          copyBtn.className = "btn btn-sm btn-copy";
-          copyBtn.textContent = "Copy";
-          copyBtn.onclick = function() { copyValue(this, entry.value || ""); };
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'btn btn-sm btn-copy';
+          copyBtn.textContent = 'Copy';
+          copyBtn.onclick = function() { copyValue(this, entry.value || ''); };
 
           actions.appendChild(copyBtn);
           row.appendChild(content);
@@ -3327,15 +3327,15 @@ var qrcodegen;
      */
     function renderTotpCard(item, cardIndex) {
       const cardId = getUniqueCardId(item.id, `totp-${cardIndex}`);
-      const card = document.createElement("section");
-      card.className = "card";
+      const card = document.createElement('section');
+      card.className = 'card';
       card.id = `card-${cardId}`;
 
-      const title = item.title || "Live Authenticator (TOTP)";
-      const service = item.service || "Offline Generator";
+      const title = item.title || 'Live Authenticator (TOTP)';
+      const service = item.service || 'Offline Generator';
 
-      const header = document.createElement("div");
-      header.className = "card-header";
+      const header = document.createElement('div');
+      header.className = 'card-header';
       header.innerHTML = `
         <div class="card-title">
           <span>⏱️</span> ${escapeHtml(title)}
@@ -3344,61 +3344,61 @@ var qrcodegen;
       `;
       card.appendChild(header);
 
-      const desc = document.createElement("p");
-      desc.style.cssText = "font-size: 0.825rem; color: var(--text-secondary); margin-bottom: 14px;";
-      desc.textContent = "These live codes are generated directly in your browser. Ensure your system clock is accurate.";
+      const desc = document.createElement('p');
+      desc.style.cssText = 'font-size: 0.825rem; color: var(--text-secondary); margin-bottom: 14px;';
+      desc.textContent = 'These live codes are generated directly in your browser. Ensure your system clock is accurate.';
       card.appendChild(desc);
 
-      const barWrap = document.createElement("div");
-      barWrap.style.cssText = "width: 100%; height: 4px; background: var(--bg-surface-elevated); border-radius: 2px; margin-bottom: 16px; overflow: hidden;";
-      const bar = document.createElement("div");
-      bar.className = "totp-progress-bar";
-      bar.style.cssText = "height: 100%; background: var(--accent-primary); width: 100%; transition: width 1s linear;";
+      const barWrap = document.createElement('div');
+      barWrap.style.cssText = 'width: 100%; height: 4px; background: var(--bg-surface-elevated); border-radius: 2px; margin-bottom: 16px; overflow: hidden;';
+      const bar = document.createElement('div');
+      bar.className = 'totp-progress-bar';
+      bar.style.cssText = 'height: 100%; background: var(--accent-primary); width: 100%; transition: width 1s linear;';
       barWrap.appendChild(bar);
       card.appendChild(barWrap);
 
-      const grid = document.createElement("div");
-      grid.className = "codes-grid";
-      grid.style.cssText = "grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));";
+      const grid = document.createElement('div');
+      grid.className = 'codes-grid';
+      grid.style.cssText = 'grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));';
 
       let seeds = [];
       if (Array.isArray(item.seeds)) {
         seeds = item.seeds;
-      } else if (item.seeds && typeof item.seeds === "object") {
+      } else if (item.seeds && typeof item.seeds === 'object') {
         seeds = Object.entries(item.seeds).map(([name, secret]) => ({ service: name, seed: secret }));
       } else if (item.seed) {
-        seeds = [{ service: item.service || "Default", seed: item.seed }];
+        seeds = [{ service: item.service || 'Default', seed: item.seed }];
       }
 
       seeds.forEach((seedEntry, sIdx) => {
         const rowId = `totp-code-${cardId}-${sIdx}`;
         activeTotpList.push({ rowId, seed: seedEntry.seed });
 
-        const el = document.createElement("div");
-        el.className = "cred-box";
+        const el = document.createElement('div');
+        el.className = 'cred-box';
 
-        const content = document.createElement("div");
-        content.className = "cred-content";
+        const content = document.createElement('div');
+        content.className = 'cred-content';
 
-        const label = document.createElement("div");
-        label.className = "cred-label";
-        label.textContent = seedEntry.service || seedEntry.name || "Account";
+        const label = document.createElement('div');
+        label.className = 'cred-label';
+        label.textContent = seedEntry.service || seedEntry.name || 'Account';
 
-        const val = document.createElement("div");
-        val.className = "cred-value";
+        const val = document.createElement('div');
+        val.className = 'cred-value';
         val.id = rowId;
-        val.style.cssText = "font-family: var(--font-mono); font-size: 1.25rem; letter-spacing: 2px;";
-        val.textContent = "------";
+        val.style.cssText = 'font-family: var(--font-mono); font-size: 1.25rem; letter-spacing: 2px;';
+        val.textContent = '------';
 
         content.appendChild(label);
         content.appendChild(val);
 
-        const copyBtn = document.createElement("button");
-        copyBtn.type = "button";
-        copyBtn.className = "btn btn-sm btn-copy";
-        copyBtn.textContent = "Copy";
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'btn btn-sm btn-copy';
+        copyBtn.textContent = 'Copy';
         copyBtn.onclick = function() {
-          const curVal = (val.textContent || "").replace(/\s+/g, "");
+          const curVal = (val.textContent || '').replace(/\s+/g, '');
           copyValue(this, curVal);
         };
 
@@ -3416,31 +3416,31 @@ var qrcodegen;
      */
     function renderNotesCard(item, cardIndex) {
       const cardId = getUniqueCardId(item.id, `notes-${cardIndex}`);
-      const card = document.createElement("section");
-      card.className = "card";
+      const card = document.createElement('section');
+      card.className = 'card';
       card.id = `card-${cardId}`;
 
-      const title = item.title || "Emergency Instructions & Contacts";
-      const content = item.content || item.notes || "";
+      const title = item.title || 'Emergency Instructions & Contacts';
+      const content = item.content || item.notes || '';
 
-      const header = document.createElement("div");
-      header.className = "card-header";
+      const header = document.createElement('div');
+      header.className = 'card-header';
       header.innerHTML = `
         <div class="card-title">
           <span>📝</span> ${escapeHtml(title)}
         </div>
       `;
-      const copyBtn = document.createElement("button");
-      copyBtn.type = "button";
-      copyBtn.className = "btn btn-sm btn-copy";
-      copyBtn.textContent = "Copy Notes";
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'btn btn-sm btn-copy';
+      copyBtn.textContent = 'Copy Notes';
       copyBtn.onclick = function() { copyValue(this, content); };
       header.appendChild(copyBtn);
       card.appendChild(header);
 
-      const notesBox = document.createElement("div");
-      notesBox.className = "notes-box";
-      notesBox.textContent = content || "No instructions provided.";
+      const notesBox = document.createElement('div');
+      notesBox.className = 'notes-box';
+      notesBox.textContent = content || 'No instructions provided.';
       card.appendChild(notesBox);
 
       return card;
@@ -3452,18 +3452,18 @@ var qrcodegen;
     function renderCardItem(item, index) {
       if (!item || !item.type) return null;
       switch (item.type) {
-        case "password_manager":
+        case 'password_manager':
           return renderPasswordManagerCard(item, index);
-        case "backup_codes":
+        case 'backup_codes':
           return renderBackupCodesCard(item, index);
-        case "totp_group":
-        case "totp":
+        case 'totp_group':
+        case 'totp':
           return renderTotpCard(item, index);
-        case "seed_phrase":
+        case 'seed_phrase':
           return renderSeedPhraseCard(item, index);
-        case "key_value":
+        case 'key_value':
           return renderKeyValueCard(item, index);
-        case "notes":
+        case 'notes':
           return renderNotesCard(item, index);
         default:
           return renderKeyValueCard(item, index);
@@ -3474,8 +3474,8 @@ var qrcodegen;
       if (activeTotpList.length === 0) return;
       const now = Date.now();
       const progress = 100 - (((now / 1000) % 30) / 30) * 100;
-      document.querySelectorAll(".totp-progress-bar").forEach(bar => {
-        bar.style.width = progress + "%";
+      document.querySelectorAll('.totp-progress-bar').forEach(bar => {
+        bar.style.width = progress + '%';
       });
 
       for (const entry of activeTotpList) {
@@ -3487,7 +3487,7 @@ var qrcodegen;
           }
         } catch (e) {
           const el = document.getElementById(entry.rowId);
-          if (el) el.textContent = "ERR";
+          if (el) el.textContent = 'ERR';
         }
       }
     }
@@ -3497,7 +3497,7 @@ var qrcodegen;
      */
     function copyFullPayload(buttonEl) {
       if (!currentPayload) return;
-      if (confirm("WARNING: Copying the entire JSON payload will place all backup codes and secrets in your system clipboard history. Proceed?")) {
+      if (confirm('WARNING: Copying the entire JSON payload will place all backup codes and secrets in your system clipboard history. Proceed?')) {
         copyValue(buttonEl, JSON.stringify(currentPayload, null, 2));
       }
     }
@@ -3507,7 +3507,7 @@ var qrcodegen;
      */
     function lockVault() {
       // Overwrite clipboard immediately on lock & purge
-      scrubClipboard("lock_purge");
+      scrubClipboard('lock_purge');
 
       // Zero out / wipe payload
       currentPayload = null;
@@ -3519,12 +3519,12 @@ var qrcodegen;
       usedBackupCodesMap.clear();
 
       // Wipe all stored used codes (including default key when canaryCode is absent)
-      vaultSessionStorageKey = "recovery_used_codes";
+      vaultSessionStorageKey = 'recovery_used_codes';
       try {
         const toRemove = [];
         for (let i = 0; i < sessionStorage.length; i++) {
           const k = sessionStorage.key(i);
-          if (k && (k === "recovery_used_codes" || k.startsWith("recovery_used_codes_"))) {
+          if (k && (k === 'recovery_used_codes' || k.startsWith('recovery_used_codes_'))) {
             toRemove.push(k);
           }
         }
@@ -3532,77 +3532,77 @@ var qrcodegen;
       } catch (e) {}
 
       // Clear DOM & reset sensitive inputs
-      const container = document.getElementById("vault-cards-container");
-      if (container) container.innerHTML = "";
-      const passInput = document.getElementById("passphrase-input");
+      const container = document.getElementById('vault-cards-container');
+      if (container) container.innerHTML = '';
+      const passInput = document.getElementById('passphrase-input');
       if (passInput) {
-        passInput.value = "";
-        passInput.type = "password";
+        passInput.value = '';
+        passInput.type = 'password';
       }
-      const togglePassBtn = document.getElementById("toggle-passphrase-btn");
+      const togglePassBtn = document.getElementById('toggle-passphrase-btn');
       if (togglePassBtn) {
-        togglePassBtn.textContent = "Show";
-        togglePassBtn.setAttribute("aria-pressed", "false");
+        togglePassBtn.textContent = 'Show';
+        togglePassBtn.setAttribute('aria-pressed', 'false');
       }
-      const dnsInput = document.getElementById("dns-domain-input");
+      const dnsInput = document.getElementById('dns-domain-input');
       if (dnsInput) dnsInput.value = RECOVERY_DNS_DOMAIN;
-      const cipherInput = document.getElementById("ciphertext-input");
-      if (cipherInput) cipherInput.value = EMBEDDED_CIPHERTEXT || "";
-      const dnsStatus = document.getElementById("dns-status-msg");
+      const cipherInput = document.getElementById('ciphertext-input');
+      if (cipherInput) cipherInput.value = EMBEDDED_CIPHERTEXT || '';
+      const dnsStatus = document.getElementById('dns-status-msg');
       if (dnsStatus) {
-        dnsStatus.textContent = "";
-        dnsStatus.style.display = "none";
+        dnsStatus.textContent = '';
+        dnsStatus.style.display = 'none';
       }
-      updateWordCount("");
+      updateWordCount('');
       clearError();
 
       // Clear QR modal and canvas bitmap
-      const qrModal = document.getElementById("qr-modal");
-      if (qrModal) qrModal.classList.add("hidden");
-      const canvas = document.getElementById("qr-canvas");
+      const qrModal = document.getElementById('qr-modal');
+      if (qrModal) qrModal.classList.add('hidden');
+      const canvas = document.getElementById('qr-canvas');
       if (canvas) {
-        const ctx = canvas.getContext("2d");
+        const ctx = canvas.getContext('2d');
         if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
       }
 
       // Reset staleness banner metadata elements
-      ["meta-generated-at", "meta-vault-age", "meta-stale-limit", "meta-canary-code"].forEach(id => {
+      ['meta-generated-at', 'meta-vault-age', 'meta-stale-limit', 'meta-canary-code'].forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.textContent = "-";
+        if (el) el.textContent = '-';
       });
 
       // Switch screen back to lock screen
-      document.getElementById("vault-screen").classList.add("hidden");
-      document.getElementById("lock-screen").classList.remove("hidden");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      document.getElementById('vault-screen').classList.add('hidden');
+      document.getElementById('lock-screen').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
 
-      const notice = document.createElement("div");
-      notice.className = "brand-badge";
-      notice.style.borderColor = "#34d399";
-      notice.style.color = "#34d399";
-      notice.textContent = "✓ Vault locked & purged from memory";
-      document.getElementById("lock-screen").prepend(notice);
+      const notice = document.createElement('div');
+      notice.className = 'brand-badge';
+      notice.style.borderColor = '#34d399';
+      notice.style.color = '#34d399';
+      notice.textContent = '✓ Vault locked & purged from memory';
+      document.getElementById('lock-screen').prepend(notice);
       setTimeout(() => notice.remove(), 2500);
     }
 
     function showQR(text) {
       if (!text) return;
-      const modal = document.getElementById("qr-modal");
-      modal.classList.remove("hidden");
-      
+      const modal = document.getElementById('qr-modal');
+      modal.classList.remove('hidden');
+
       const qr = qrcodegen.QrCode.encodeText(text, qrcodegen.QrCode.Ecc.MEDIUM);
-      const canvas = document.getElementById("qr-canvas");
-      
+      const canvas = document.getElementById('qr-canvas');
+
       const scale = 8;
       const border = 4;
       canvas.width = (qr.size + border * 2) * scale;
       canvas.height = (qr.size + border * 2) * scale;
-      const ctx = canvas.getContext("2d");
-      
-      ctx.fillStyle = "#ffffff";
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "#000000";
-      
+      ctx.fillStyle = '#000000';
+
       for (let y = 0; y < qr.size; y++) {
         for (let x = 0; x < qr.size; x++) {
           if (qr.getModule(x, y)) {
@@ -3611,14 +3611,14 @@ var qrcodegen;
         }
       }
     }
-    
+
     function hideQR(e) {
       if (e) {
-        if (e.target.id === "qr-modal" || e.target.tagName.toLowerCase() === "button") {
-          document.getElementById("qr-modal").classList.add("hidden");
+        if (e.target.id === 'qr-modal' || e.target.tagName.toLowerCase() === 'button') {
+          document.getElementById('qr-modal').classList.add('hidden');
         }
       } else {
-        document.getElementById("qr-modal").classList.add("hidden");
+        document.getElementById('qr-modal').classList.add('hidden');
       }
     }
 
@@ -3626,11 +3626,11 @@ var qrcodegen;
       if (!currentPayload) return;
       if (confirm("WARNING: Exporting plaintext JSON saves unencrypted secrets to this computer's download directory. If using a borrowed or public terminal, prefer copying individual fields or printing paper copies instead. Proceed with download?")) {
         const dataStr = JSON.stringify(currentPayload, null, 2);
-        const blob = new Blob([dataStr], { type: "application/json" });
+        const blob = new Blob([dataStr], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
+        const a = document.createElement('a');
         a.href = url;
-        a.download = "recovered-vault.json";
+        a.download = 'recovered-vault.json';
         document.body.appendChild(a);
         a.click();
         setTimeout(() => {
@@ -3641,31 +3641,31 @@ var qrcodegen;
     }
 
     let escapePresses = [];
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && currentPayload !== null) {
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && currentPayload !== null) {
         const now = Date.now();
         escapePresses.push(now);
         escapePresses = escapePresses.filter(time => now - time <= 1500);
         if (escapePresses.length >= 3) {
           escapePresses = [];
           lockVault();
-          
-          const overlay = document.createElement("div");
-          overlay.style.position = "fixed";
-          overlay.style.top = "0";
-          overlay.style.left = "0";
-          overlay.style.width = "100vw";
-          overlay.style.height = "100vh";
-          overlay.style.backgroundColor = "rgba(255, 0, 0, 0.5)";
-          overlay.style.zIndex = "999999";
-          overlay.style.pointerEvents = "none";
-          overlay.style.transition = "opacity 0.5s ease-out";
+
+          const overlay = document.createElement('div');
+          overlay.style.position = 'fixed';
+          overlay.style.top = '0';
+          overlay.style.left = '0';
+          overlay.style.width = '100vw';
+          overlay.style.height = '100vh';
+          overlay.style.backgroundColor = 'rgba(255, 0, 0, 0.5)';
+          overlay.style.zIndex = '999999';
+          overlay.style.pointerEvents = 'none';
+          overlay.style.transition = 'opacity 0.5s ease-out';
           document.body.appendChild(overlay);
-          
+
           overlay.getBoundingClientRect();
-          
+
           setTimeout(() => {
-            overlay.style.opacity = "0";
+            overlay.style.opacity = '0';
             setTimeout(() => overlay.remove(), 500);
           }, 100);
         }

@@ -18,11 +18,11 @@
       --border-hover: rgba(255, 255, 255, 0.24);
       --border-focus: rgba(255, 255, 255, 0.45);
       --border-accent: rgba(255, 255, 255, 0.32);
-      
+
       --text-primary: #ffffff;
       --text-secondary: #a1a1aa;
       --text-muted: #71717a;
-      
+
       --accent-primary: #10b981;
       --accent-primary-hover: #059669;
       --accent-cyan: #e4e4e7;
@@ -1117,7 +1117,7 @@
 <!-- STUDIO WORKSPACE (FORM VIEW) -->
 <div id="view-form">
   <div class="studio-workspace">
-    
+
     <!-- LEFT SIDEBAR: Navigation & Card Deck -->
     <aside class="studio-sidebar">
       <!-- Section 1: Recovery Key -->
@@ -1199,7 +1199,7 @@
           <button type="button" class="btn btn-ghost btn-sm" onclick="dismissSampleBanner()">Dismiss</button>
         </div>
       </div>
-      
+
       <!-- CANVAS PANEL 1: PASSPHRASE -->
       <div class="canvas-panel" id="panel-passphrase">
         <div class="panel-header">
@@ -1271,7 +1271,7 @@
           <!-- Left Column: Form Editor -->
           <div class="editor-form-col">
             <div id="cards-container"></div>
-            
+
             <div id="empty-cards-notice" style="display: none; text-align: center; padding: 48px 24px; background: var(--bg-surface); border: 2px dashed var(--border-subtle); border-radius: var(--radius-lg);">
               <div style="font-size: 2.2rem; margin-bottom: 10px;">📦</div>
               <h3 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 6px;">No Credential Cards Added Yet</h3>
@@ -1616,13 +1616,13 @@ function showToast(msg) {
   const t = document.getElementById('toast');
   t.innerText = msg;
   t.style.display = 'block';
-  setTimeout(function() { t.style.display = 'none'; }, 2500);
+  setTimeout(() => { t.style.display = 'none'; }, 2500);
 }
 
 function copyText(text) {
   copiedDuringSession = true;
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(function() { showToast('Copied to clipboard!'); }).catch(function() {
+    navigator.clipboard.writeText(text).then(() => { showToast('Copied to clipboard!'); }).catch(() => {
       const ta = document.createElement('textarea');
       ta.value = text;
       document.body.appendChild(ta);
@@ -1686,7 +1686,7 @@ function updatePassphraseUI() {
   if (pillsEl && passInput) {
     const words = evalRes.normalized ? evalRes.normalized.split(' ').filter(Boolean) : [];
     if (words.length > 0 && passInput.type === 'text') {
-      pillsEl.innerHTML = words.map(function(w, i) {
+      pillsEl.innerHTML = words.map((w, i) => {
         return '<div class="word-pill"><span class="word-pill-num">' + (i + 1) + '.</span><span>' + escapeHtml(w) + '</span></div>';
       }).join('');
       pillsEl.style.display = 'grid';
@@ -1729,7 +1729,7 @@ function parseBackupCodes(raw) {
   if (!raw || typeof raw !== 'string') return [];
   const codes = [];
   const segments = raw.split(/[\r\n,;]+|\t|\s{2,}/);
-  segments.forEach(function(seg) {
+  segments.forEach((seg) => {
     const cleaned = seg.trim().replace(/^(?:\d+[.)]|[-*•])\s+/, '').trim();
     if (!cleaned) return;
     // Single grouped code on one segment (e.g. Google "2345 6789" or spaced 4-5 char groups)
@@ -1741,7 +1741,7 @@ function parseBackupCodes(raw) {
       return;
     }
     const tokens = cleaned.split(/\s+/);
-    tokens.forEach(function(tok) {
+    tokens.forEach((tok) => {
       if (/^[A-Za-z0-9_-]{6,64}$/.test(tok)) {
         codes.push(tok);
       }
@@ -1753,7 +1753,7 @@ function parseBackupCodes(raw) {
 function buildServiceOptions(presets, currentService, labelsMap) {
   labelsMap = labelsMap || {};
   let html = '';
-  presets.forEach(function(preset) {
+  presets.forEach((preset) => {
     html += '<option value="' + escapeHtml(preset) + '"' + (currentService === preset ? ' selected' : '') + '>' + escapeHtml(labelsMap[preset] || preset) + '</option>';
   });
   if (currentService && !presets.includes(currentService) && currentService !== 'Other') {
@@ -1770,7 +1770,7 @@ function updateEmptyNotice() {
   const empty = document.getElementById('empty-cards-notice');
   const hasCards = container && container.children.length > 0;
   if (empty) empty.style.display = hasCards ? 'none' : 'block';
-  
+
   const countBadge = document.getElementById('sidebar-cards-count');
   if (countBadge) countBadge.innerText = container ? container.children.length : 0;
   updateReadinessChecklist();
@@ -1838,7 +1838,7 @@ function selectSection(sectionId, shouldScrollMobile) {
 
     const cards = document.querySelectorAll('#cards-container .card-item');
     let activeCardEl = null;
-    cards.forEach(function(c) {
+    cards.forEach((c) => {
       if (c.dataset.id === sectionId) {
         c.style.display = 'block';
         activeCardEl = c;
@@ -1858,7 +1858,7 @@ function selectSection(sectionId, shouldScrollMobile) {
     updateSidebarCardsHighlight();
     renderLivePreview(sectionId);
     if (activeCardEl && activeCardEl.dataset.type === 'totp_group') {
-      previewTotpInterval = setInterval(function() {
+      previewTotpInterval = setInterval(() => {
         if (currentSelectedCardId === sectionId) {
           refreshPreviewTOTPs(sectionId);
         }
@@ -1876,7 +1876,7 @@ function selectSection(sectionId, shouldScrollMobile) {
 
 function updateSidebarCardsHighlight() {
   const rows = document.querySelectorAll('.sidebar-card-row');
-  rows.forEach(function(r) {
+  rows.forEach((r) => {
     if (r.dataset.id === currentSelectedCardId) {
       r.classList.add('active');
     } else {
@@ -1902,7 +1902,7 @@ function updateSidebarCardRow(cardId) {
   const type = card.dataset.type;
   const titleInput = card.querySelector('.card-title-input');
   const title = (titleInput && titleInput.value.trim()) || getDefaultTitleForType(type);
-  
+
   const titleEl = row.querySelector('.sidebar-card-title');
   if (titleEl) titleEl.innerText = title;
 
@@ -1917,7 +1917,7 @@ function updateSidebarCardRow(cardId) {
       metaEl.innerText = count + ' backup codes';
     } else if (type === 'seed_phrase') {
       const ta = card.querySelector('.seed-textarea')?.value.trim() || '';
-      const count = ta ? ta.split(/\s+/).filter(function(w) { return w.length > 0; }).length : 0;
+      const count = ta ? ta.split(/\s+/).filter((w) => { return w.length > 0; }).length : 0;
       metaEl.innerText = count + ' words';
     } else if (type === 'totp_group') {
       const count = card.querySelectorAll('.totp-rows-container .kv-row').length;
@@ -1941,7 +1941,7 @@ function renderSidebarCards() {
   list.innerHTML = '';
 
   const cards = document.querySelectorAll('#cards-container .card-item');
-  cards.forEach(function(card) {
+  cards.forEach((card) => {
     const cardId = card.dataset.id;
     const type = card.dataset.type;
     const icon = getCardIcon(type);
@@ -1950,7 +1950,7 @@ function renderSidebarCards() {
     row.className = 'sidebar-card-row' + (cardId === currentSelectedCardId ? ' active' : '');
     row.dataset.id = cardId;
 
-    row.innerHTML = 
+    row.innerHTML =
       '<div class="sidebar-card-info" onclick="selectSection(\'' + cardId + '\', true)">' +
         '<div class="sidebar-card-icon">' + icon + '</div>' +
         '<div class="sidebar-card-text">' +
@@ -1995,7 +1995,7 @@ function deleteCard(cardId) {
   if (!confirm('Delete this credential card?')) return;
   const card = document.querySelector('#cards-container .card-item[data-id="' + cardId + '"]');
   if (card) card.remove();
-  
+
   const remaining = document.querySelectorAll('#cards-container .card-item');
   if (remaining.length > 0) {
     selectSection(remaining[0].dataset.id);
@@ -2009,7 +2009,7 @@ function deleteCard(cardId) {
 function renderLivePreview(cardId) {
   const container = document.getElementById('live-preview-content');
   if (!container) return;
-  
+
   const card = document.querySelector('#cards-container .card-item[data-id="' + cardId + '"]');
   if (!card) {
     container.innerHTML = '<div style="color: var(--text-muted); font-size: 0.85rem; padding: 12px 0;">No active card selected.</div>';
@@ -2020,7 +2020,7 @@ function renderLivePreview(cardId) {
   const title = card.querySelector('.card-title-input')?.value || getDefaultTitleForType(type);
   const icon = getCardIcon(type);
 
-  let html = 
+  let html =
     '<div class="preview-terminal-card">' +
       '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle);">' +
         '<div style="font-weight: 700; font-size: 0.92rem; display: flex; align-items: center; gap: 6px;">' +
@@ -2037,7 +2037,7 @@ function renderLivePreview(cardId) {
     const hint = card.querySelector('.pm-hint')?.value.trim();
     const inst = card.querySelector('.pm-instructions')?.value.trim();
 
-    html += 
+    html +=
       '<div class="preview-item-row">' +
         '<div class="preview-label">Account / Email</div>' +
         '<div class="preview-value-box mono">' +
@@ -2053,14 +2053,14 @@ function renderLivePreview(cardId) {
         '</div>' +
       '</div>';
     if (hint) {
-      html += 
+      html +=
         '<div class="preview-item-row">' +
           '<div class="preview-label">Key Hint</div>' +
           '<div style="font-size: 0.82rem; color: var(--text-secondary);">' + escapeHtml(hint) + '</div>' +
         '</div>';
     }
     if (inst) {
-      html += 
+      html +=
         '<div class="preview-item-row" style="margin-top: 8px;">' +
           '<div class="preview-label">Sign-In Instructions</div>' +
           '<div style="font-size: 0.78rem; color: var(--text-secondary); background: #050505; border: 1px solid var(--border-subtle); padding: 6px 10px; border-radius: 4px; white-space: pre-wrap;">' + escapeHtml(inst) + '</div>' +
@@ -2070,14 +2070,14 @@ function renderLivePreview(cardId) {
     const raw = card.querySelector('.codes-textarea')?.value || '';
     const parsedCodes = parseBackupCodes(raw);
     const codes = parsedCodes.length > 0 ? parsedCodes : ['48291042', '71039821', '33029184'];
-    html += 
+    html +=
       '<div class="preview-item-row">' +
         '<div style="display: flex; justify-content: space-between; align-items: center;">' +
           '<div class="preview-label">Available Backup Codes (' + codes.length + ')</div>' +
           '<span style="font-size: 0.72rem; color: var(--status-green-text); cursor: pointer;">Copy All</span>' +
         '</div>' +
         '<div class="preview-chip-wrap">';
-    codes.slice(0, 12).forEach(function(c) {
+    codes.slice(0, 12).forEach((c) => {
       html += '<span class="preview-code-tag">' + escapeHtml(c) + '</span>';
     });
     if (codes.length > 12) {
@@ -2086,15 +2086,15 @@ function renderLivePreview(cardId) {
     html += '</div><div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 6px;">Click code in terminal to mark as used.</div></div>';
   } else if (type === 'seed_phrase') {
     const raw = card.querySelector('.seed-textarea')?.value.trim() || 'witch collapse practice feed shame open despair creek road again ice least';
-    const words = raw.split(/\s+/).filter(function(w) { return w.length > 0; });
-    html += 
+    const words = raw.split(/\s+/).filter((w) => { return w.length > 0; });
+    html +=
       '<div class="preview-item-row">' +
         '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">' +
           '<div class="preview-label">BIP-39 Mnemonic Seed (' + words.length + ' words)</div>' +
           '<span style="font-size: 0.72rem; color: var(--status-green-text); cursor: pointer;">Copy Seed</span>' +
         '</div>' +
         '<div class="preview-seed-grid">';
-    words.forEach(function(w, idx) {
+    words.forEach((w, idx) => {
       html += '<div class="preview-seed-item"><span style="color:var(--text-muted); margin-right:4px;">' + String(idx + 1).padStart(2, '0') + '.</span>' + escapeHtml(w) + '</div>';
     });
     html += '</div></div>';
@@ -2105,10 +2105,10 @@ function renderLivePreview(cardId) {
       html += '<div style="font-size:0.8rem; color:var(--text-muted);">No TOTP seeds configured.</div>';
     } else {
       const secsLeft = 30 - (Math.floor(Date.now() / 1000) % 30);
-      rows.forEach(function(r, idx) {
+      rows.forEach((r, idx) => {
         const acc = r.querySelector('.totp-acc')?.value.trim() || 'Account';
         const sec = r.querySelector('.totp-sec')?.value.trim() || '';
-        html += 
+        html +=
           '<div class="preview-totp-display">' +
             '<div>' +
               '<div style="font-size: 0.8rem; font-weight: 600;">' + escapeHtml(acc) + '</div>' +
@@ -2125,10 +2125,10 @@ function renderLivePreview(cardId) {
     if (rows.length === 0) {
       html += '<div style="font-size:0.8rem; color:var(--text-muted);">No key-value entries.</div>';
     } else {
-      rows.forEach(function(r) {
+      rows.forEach((r) => {
         const k = r.querySelector('.kv-key')?.value.trim() || 'Key';
         const v = r.querySelector('.kv-val')?.value.trim() || 'Secret Value';
-        html += 
+        html +=
           '<div class="preview-item-row" style="margin-bottom: 6px;">' +
             '<div style="font-size: 0.72rem; color: var(--text-secondary);">' + escapeHtml(k) + '</div>' +
             '<div class="preview-value-box mono">' +
@@ -2141,7 +2141,7 @@ function renderLivePreview(cardId) {
     html += '</div>';
   } else if (type === 'notes') {
     const content = card.querySelector('.notes-textarea')?.value.trim() || 'Emergency instructions...';
-    html += 
+    html +=
       '<div class="preview-item-row">' +
         '<div class="preview-label">Emergency Protocol Notes</div>' +
         '<div style="font-size: 0.82rem; color: var(--text-secondary); background: #050505; border: 1px solid var(--border-subtle); padding: 10px; border-radius: 6px; line-height: 1.5; white-space: pre-wrap;">' + escapeHtml(content) + '</div>' +
@@ -2205,9 +2205,9 @@ function addCard(type, data) {
   if (!KNOWN_TYPES.includes(type)) {
     const fallbackEntries = [];
     if (Array.isArray(data.entries)) {
-      data.entries.forEach(function(e) { fallbackEntries.push(e); });
+      data.entries.forEach((e) => { fallbackEntries.push(e); });
     } else {
-      Object.keys(data).forEach(function(k) {
+      Object.keys(data).forEach((k) => {
         if (!['id', 'type', 'title', 'service'].includes(k) && data[k] !== undefined && data[k] !== null) {
           fallbackEntries.push({
             label: k,
@@ -2223,7 +2223,7 @@ function addCard(type, data) {
   const fallbackId = 'card_' + cardCounter + '_' + Date.now().toString(36);
   const baseCardId = data.id ? (String(data.id).replace(/[^a-zA-Z0-9_-]/g, '') || fallbackId) : fallbackId;
   const container = document.getElementById('cards-container');
-  const existingIds = new Set(Array.from(container.children || []).map(function(el) { return el.dataset && el.dataset.id; }));
+  const existingIds = new Set(Array.from(container.children || []).map((el) => { return el.dataset && el.dataset.id; }));
   let cardId = baseCardId;
   let dupSuffix = 2;
   while (existingIds.has(cardId)) {
@@ -2240,7 +2240,7 @@ function addCard(type, data) {
   let formFields = '';
   if (type === 'password_manager') {
     const service = data.service || '1Password';
-    formFields = 
+    formFields =
       '<div class="grid-2">' +
         '<div class="form-group">' +
           '<label>Service Preset</label>' +
@@ -2270,7 +2270,7 @@ function addCard(type, data) {
   } else if (type === 'backup_codes') {
     const service = data.service || 'Google';
     const codesStr = Array.isArray(data.codes) ? data.codes.join('\n') : (data.codes || '');
-    formFields = 
+    formFields =
       '<div class="grid-2">' +
         '<div class="form-group">' +
           '<label>Service Preset</label>' +
@@ -2296,7 +2296,7 @@ function addCard(type, data) {
   } else if (type === 'seed_phrase') {
     const service = data.service || 'Ledger';
     const phrase = data.phrase || '';
-    formFields = 
+    formFields =
       '<div class="grid-2">' +
         '<div class="form-group">' +
           '<label>Wallet / Service Preset</label>' +
@@ -2318,7 +2318,7 @@ function addCard(type, data) {
         '<textarea class="seed-textarea mono" rows="3" placeholder="witch collapse practice feed shame open despair creek road again ice least">' + escapeHtml(phrase) + '</textarea>' +
       '</div>';
   } else if (type === 'totp_group') {
-    formFields = 
+    formFields =
       '<div class="form-group">' +
         '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">' +
           '<label style="margin-bottom: 0;">Authenticator Accounts</label>' +
@@ -2327,7 +2327,7 @@ function addCard(type, data) {
         '<div class="totp-rows-container"></div>' +
       '</div>';
   } else if (type === 'key_value') {
-    formFields = 
+    formFields =
       '<div class="form-group">' +
         '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">' +
           '<label style="margin-bottom: 0;">Key-Value Entries</label>' +
@@ -2336,14 +2336,14 @@ function addCard(type, data) {
         '<div class="kv-rows-container"></div>' +
       '</div>';
   } else if (type === 'notes') {
-    formFields = 
+    formFields =
       '<div class="form-group">' +
         '<label>Emergency Instructions / Contacts</label>' +
         '<textarea class="notes-textarea" rows="4" placeholder="Emergency contact: Alice (+1-555-0199).">' + escapeHtml(data.content || data.notes || '') + '</textarea>' +
       '</div>';
   }
 
-  card.innerHTML = 
+  card.innerHTML =
     '<div class="form-group" style="margin-bottom: 16px;">' +
       '<label>Card Title / Label</label>' +
       '<input type="text" class="card-title-input" value="' + escapeHtml(titleText) + '" style="font-weight: 700;">' +
@@ -2353,7 +2353,7 @@ function addCard(type, data) {
   if (type === 'backup_codes') {
     const ta = card.querySelector('.codes-textarea');
     const badge = card.querySelector('.codes-badge');
-    const updateCodes = function() {
+    const updateCodes = () => {
       const matches = parseBackupCodes(ta.value);
       badge.textContent = matches.length + ' codes parsed';
       badge.className = 'codes-badge ' + (matches.length >= 10 ? 'badge badge-green' : (matches.length > 0 ? 'badge badge-amber' : 'badge badge-gray'));
@@ -2363,8 +2363,8 @@ function addCard(type, data) {
   } else if (type === 'seed_phrase') {
     const ta = card.querySelector('.seed-textarea');
     const badge = card.querySelector('.seed-badge');
-    const updateSeed = function() {
-      const words = ta.value.trim().split(/\s+/).filter(function(w) { return w.length > 0; });
+    const updateSeed = () => {
+      const words = ta.value.trim().split(/\s+/).filter((w) => { return w.length > 0; });
       badge.textContent = words.length + ' words';
       badge.className = 'seed-badge ' + ((words.length === 12 || words.length === 24) ? 'badge badge-green' : (words.length > 0 ? 'badge badge-amber' : 'badge badge-gray'));
     };
@@ -2373,35 +2373,35 @@ function addCard(type, data) {
   } else if (type === 'totp_group') {
     const totpContainer = card.querySelector('.totp-rows-container');
     const addRowBtn = card.querySelector('.btn-add-totp-row');
-    const addRow = function(acc, sec) {
+    const addRow = (acc, sec) => {
       acc = acc || '';
       sec = sec || '';
       const row = document.createElement('div');
       row.className = 'kv-row';
-      row.innerHTML = 
+      row.innerHTML =
         '<input type="text" class="totp-acc" placeholder="Account / Service" value="' + escapeHtml(acc) + '" style="flex:1;">' +
         '<input type="text" class="totp-sec mono" placeholder="Base32 Secret" value="' + escapeHtml(sec) + '" style="flex:1.5;">' +
         '<button type="button" class="btn-icon btn-delete" style="padding:6px 10px;">✕</button>';
-      row.querySelector('.btn-delete').onclick = function() {
+      row.querySelector('.btn-delete').onclick = () => {
         row.remove();
         updateSidebarCardRow(cardId);
         renderLivePreview(cardId);
       };
-      row.querySelectorAll('input').forEach(function(inp) {
-        inp.addEventListener('input', function() {
+      row.querySelectorAll('input').forEach((inp) => {
+        inp.addEventListener('input', () => {
           updateSidebarCardRow(cardId);
           renderLivePreview(cardId);
         });
       });
       totpContainer.appendChild(row);
     };
-    addRowBtn.onclick = function() {
+    addRowBtn.onclick = () => {
       addRow();
       updateSidebarCardRow(cardId);
       renderLivePreview(cardId);
     };
     if (Array.isArray(data.seeds)) {
-      data.seeds.forEach(function(s) {
+      data.seeds.forEach((s) => {
         if (s && typeof s === 'object') {
           addRow(s.service || s.name || s.account || '', s.seed || s.secret || '');
         }
@@ -2416,35 +2416,35 @@ function addCard(type, data) {
   } else if (type === 'key_value') {
     const kvContainer = card.querySelector('.kv-rows-container');
     const addRowBtn = card.querySelector('.btn-add-kv-row');
-    const addRow = function(k, v) {
+    const addRow = (k, v) => {
       k = k || '';
       v = v || '';
       const row = document.createElement('div');
       row.className = 'kv-row';
-      row.innerHTML = 
+      row.innerHTML =
         '<input type="text" class="kv-key" placeholder="Label / Key" value="' + escapeHtml(k) + '" style="flex:1;">' +
         '<input type="text" class="kv-val mono" placeholder="Value / Secret" value="' + escapeHtml(v) + '" style="flex:2;">' +
         '<button type="button" class="btn-icon btn-delete" style="padding:6px 10px;">✕</button>';
-      row.querySelector('.btn-delete').onclick = function() {
+      row.querySelector('.btn-delete').onclick = () => {
         row.remove();
         updateSidebarCardRow(cardId);
         renderLivePreview(cardId);
       };
-      row.querySelectorAll('input').forEach(function(inp) {
-        inp.addEventListener('input', function() {
+      row.querySelectorAll('input').forEach((inp) => {
+        inp.addEventListener('input', () => {
           updateSidebarCardRow(cardId);
           renderLivePreview(cardId);
         });
       });
       kvContainer.appendChild(row);
     };
-    addRowBtn.onclick = function() {
+    addRowBtn.onclick = () => {
       addRow();
       updateSidebarCardRow(cardId);
       renderLivePreview(cardId);
     };
     if (Array.isArray(data.entries)) {
-      data.entries.forEach(function(e) { addRow(e.label || e.key || '', e.value || ''); });
+      data.entries.forEach((e) => { addRow(e.label || e.key || '', e.value || ''); });
     } else if (data.entries && typeof data.entries === 'object') {
       for (const [k, v] of Object.entries(data.entries)) addRow(k, String(v));
     } else {
@@ -2452,7 +2452,7 @@ function addCard(type, data) {
     }
   }
 
-  card.addEventListener('input', function() {
+  card.addEventListener('input', () => {
     hasUnsavedEdits = true;
     dismissSampleBanner();
     updateSidebarCardRow(cardId);
@@ -2472,7 +2472,7 @@ function getCardsData() {
   const cardEls = container.querySelectorAll('.card-item');
   const items = [];
 
-  cardEls.forEach(function(card, idx) {
+  cardEls.forEach((card, idx) => {
     const type = card.dataset.type;
     const id = card.dataset.id || ('card_' + (idx + 1));
     const titleInput = card.querySelector('.card-title-input');
@@ -2510,7 +2510,7 @@ function getCardsData() {
       });
     } else if (type === 'totp_group') {
       const seeds = {};
-      card.querySelectorAll('.totp-rows-container .kv-row').forEach(function(row) {
+      card.querySelectorAll('.totp-rows-container .kv-row').forEach((row) => {
         const acc = row.querySelector('.totp-acc').value.trim();
         const sec = row.querySelector('.totp-sec').value.trim().replace(/\s+/g, '').toUpperCase();
         if (acc && sec) seeds[acc] = sec;
@@ -2523,7 +2523,7 @@ function getCardsData() {
       });
     } else if (type === 'key_value') {
       const entries = [];
-      card.querySelectorAll('.kv-rows-container .kv-row').forEach(function(row) {
+      card.querySelectorAll('.kv-rows-container .kv-row').forEach((row) => {
         const k = row.querySelector('.kv-key').value.trim();
         const v = row.querySelector('.kv-val').value.trim();
         if (k || v) entries.push({ label: k, value: v });
@@ -2561,7 +2561,7 @@ function buildVaultPayload(items) {
     items: items
   };
 
-  const firstPm = items.find(function(it) { return it.type === 'password_manager'; });
+  const firstPm = items.find((it) => { return it.type === 'password_manager'; });
   if (firstPm) {
     payload.onePassword = {
       email: firstPm.email || '',
@@ -2569,15 +2569,15 @@ function buildVaultPayload(items) {
       accountKeyHint: firstPm.hint || 'Personal Emergency Vault'
     };
   }
-  const firstCodes = items.find(function(it) { return it.type === 'backup_codes'; });
+  const firstCodes = items.find((it) => { return it.type === 'backup_codes'; });
   if (firstCodes) {
     payload.googleBackupCodes = firstCodes.codes || [];
   }
-  const firstTotp = items.find(function(it) { return it.type === 'totp_group' || it.type === 'totp'; });
+  const firstTotp = items.find((it) => { return it.type === 'totp_group' || it.type === 'totp'; });
   if (firstTotp && firstTotp.seeds) {
     payload.totpSeeds = firstTotp.seeds;
   }
-  const firstNotes = items.find(function(it) { return it.type === 'notes'; });
+  const firstNotes = items.find((it) => { return it.type === 'notes'; });
   if (firstNotes) {
     payload.notes = firstNotes.content;
   }
@@ -2682,7 +2682,7 @@ function loadSampleData(isInitialLoad) {
   hasUnsavedEdits = false;
   const sampleBanner = document.getElementById('sample-data-banner');
   if (sampleBanner) sampleBanner.style.display = 'flex';
-  
+
   if (isInitialLoad !== true) {
     const first = document.querySelector('#cards-container .card-item');
     if (first) selectSection(first.dataset.id);
@@ -2730,7 +2730,7 @@ function loadPayloadIntoStudio(rawPayload, domainOverride) {
   container.innerHTML = '';
 
   if (Array.isArray(normalized.items)) {
-    normalized.items.forEach(function(item) {
+    normalized.items.forEach((item) => {
       if (item.type) {
         addCard(item.type, item);
       }
@@ -2799,26 +2799,26 @@ function injectIntoTemplate(templateHtml, ciphertextB64, metadata, domain) {
   if (!placeholderRegex.test(html)) {
     throw new Error('Template is missing "const EMBEDDED_CIPHERTEXT = ...;" placeholder.');
   }
-  html = html.replace(placeholderRegex, function() { return 'const EMBEDDED_CIPHERTEXT = "' + ciphertextB64 + '";'; });
+  html = html.replace(placeholderRegex, () => { return 'const EMBEDDED_CIPHERTEXT = "' + ciphertextB64 + '";'; });
 
   if (metadata && metadata.generatedAt) {
     const genMetaRegex = /<meta\s+name=["']vault-generated-at["']\s+content=["'][^"']*["']\s*\/?>/i;
     if (genMetaRegex.test(html)) {
-      html = html.replace(genMetaRegex, function() { return '<meta name="vault-generated-at" content="' + escapeHtmlAttr(metadata.generatedAt) + '">'; });
+      html = html.replace(genMetaRegex, () => { return '<meta name="vault-generated-at" content="' + escapeHtmlAttr(metadata.generatedAt) + '">'; });
     }
   }
 
   if (metadata && metadata.staleAfterMonths !== undefined) {
     const staleMetaRegex = /<meta\s+name=["']vault-stale-after-months["']\s+content=["'][^"']*["']\s*\/?>/i;
     if (staleMetaRegex.test(html)) {
-      html = html.replace(staleMetaRegex, function() { return '<meta name="vault-stale-after-months" content="' + escapeHtmlAttr(metadata.staleAfterMonths) + '">'; });
+      html = html.replace(staleMetaRegex, () => { return '<meta name="vault-stale-after-months" content="' + escapeHtmlAttr(metadata.staleAfterMonths) + '">'; });
     }
   }
 
   if (domain) {
     const domainMetaRegex = /<meta\s+name=["']recovery-dns-domain["']\s+content=["'][^"']*["']\s*\/?>/i;
     if (domainMetaRegex.test(html)) {
-      html = html.replace(domainMetaRegex, function() { return '<meta name="recovery-dns-domain" content="' + escapeHtmlAttr(domain.trim()) + '">'; });
+      html = html.replace(domainMetaRegex, () => { return '<meta name="recovery-dns-domain" content="' + escapeHtmlAttr(domain.trim()) + '">'; });
     }
   }
 
@@ -2835,7 +2835,7 @@ function triggerDownload(filename, textContent, mimeType) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+  setTimeout(() => { URL.revokeObjectURL(url); }, 1000);
 }
 
 async function handleBuildVault() {
@@ -2878,7 +2878,7 @@ async function handleBuildVault() {
   statusDiv.style.display = 'block';
 
   try {
-    await new Promise(function(r) { setTimeout(r, 40); });
+    await new Promise((r) => { setTimeout(r, 40); });
 
     const ciphertextB64 = await encryptPayload(payload, pass);
 
@@ -2914,38 +2914,38 @@ async function handleBuildVault() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', () => {
   // Show Home back link when served over HTTP(S) (e.g. idrecoverykit.com/app/)
   const homeLink = document.getElementById('home-back-link');
   if (homeLink && window.location && /^https?:$/i.test(window.location.protocol)) {
     homeLink.style.display = 'inline-flex';
   }
 
-  window.addEventListener('beforeunload', function(e) {
+  window.addEventListener('beforeunload', (e) => {
     if (hasUnsavedEdits) {
       e.preventDefault();
       e.returnValue = '';
     }
   });
 
-  document.getElementById('passphrase').addEventListener('input', function() {
+  document.getElementById('passphrase').addEventListener('input', () => {
     hasUnsavedEdits = true;
     clearStudioError();
     updatePassphraseUI();
   });
 
-  document.getElementById('btn-toggle-passphrase').addEventListener('click', function() {
+  document.getElementById('btn-toggle-passphrase').addEventListener('click', () => {
     const p = document.getElementById('passphrase');
     p.type = p.type === 'password' ? 'text' : 'password';
     updatePassphraseUI();
   });
 
-  document.getElementById('btn-generate-diceware').addEventListener('click', function(e) {
+  document.getElementById('btn-generate-diceware').addEventListener('click', (e) => {
     e.stopPropagation();
     generateDiceware();
   });
   document.getElementById('btn-generate-diceware-main').addEventListener('click', generateDiceware);
-  document.getElementById('btn-copy-passphrase').addEventListener('click', function() {
+  document.getElementById('btn-copy-passphrase').addEventListener('click', () => {
     const val = document.getElementById('passphrase').value.trim();
     if (!val) {
       showStudioError('Generate or enter a passphrase before copying.');
@@ -2953,7 +2953,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     copyText(val);
   });
-  document.getElementById('btn-start-fresh').addEventListener('click', function() {
+  document.getElementById('btn-start-fresh').addEventListener('click', () => {
     dismissSampleBanner();
     document.getElementById('cards-container').innerHTML = '';
     renderSidebarCards();
@@ -2961,35 +2961,35 @@ document.addEventListener('DOMContentLoaded', function() {
     showToast('Started with a blank vault!');
   });
   document.getElementById('btn-random-canary').addEventListener('click', generateCanaryCode);
-  document.getElementById('btn-load-sample').addEventListener('click', function() { loadSampleData(false); });
-  document.getElementById('btn-reset-all').addEventListener('click', function() { clearAll(false); });
+  document.getElementById('btn-load-sample').addEventListener('click', () => { loadSampleData(false); });
+  document.getElementById('btn-reset-all').addEventListener('click', () => { clearAll(false); });
 
-  document.getElementById('editor-btn-up').addEventListener('click', function() {
+  document.getElementById('editor-btn-up').addEventListener('click', () => {
     if (currentSelectedCardId) moveCardUp(currentSelectedCardId);
   });
-  document.getElementById('editor-btn-down').addEventListener('click', function() {
+  document.getElementById('editor-btn-down').addEventListener('click', () => {
     if (currentSelectedCardId) moveCardDown(currentSelectedCardId);
   });
-  document.getElementById('editor-btn-delete').addEventListener('click', function() {
+  document.getElementById('editor-btn-delete').addEventListener('click', () => {
     if (currentSelectedCardId) deleteCard(currentSelectedCardId);
   });
 
-  document.getElementById('recovery-domain').addEventListener('input', function(e) {
+  document.getElementById('recovery-domain').addEventListener('input', (e) => {
     const el = document.getElementById('sidebar-domain-status');
     if (el) el.innerText = e.target.value.trim() || 'recovery.yourdomain.com';
     updateReadinessChecklist();
   });
 
-  document.getElementById('btn-select-template').addEventListener('click', function() {
+  document.getElementById('btn-select-template').addEventListener('click', () => {
     document.getElementById('input-template-file').click();
   });
 
-  document.getElementById('input-template-file').addEventListener('change', function(e) {
+  document.getElementById('input-template-file').addEventListener('change', (e) => {
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = function(evt) {
+    reader.onload = (evt) => {
       activeTemplate = evt.target.result;
       const statusBadge = document.getElementById('template-status');
       statusBadge.innerText = '✓ Custom (' + file.name + ')';
@@ -2999,16 +2999,16 @@ document.addEventListener('DOMContentLoaded', function() {
     reader.readAsText(file);
   });
 
-  document.getElementById('btn-import-json').addEventListener('click', function() {
+  document.getElementById('btn-import-json').addEventListener('click', () => {
     document.getElementById('input-json-file').click();
   });
 
-  document.getElementById('input-json-file').addEventListener('change', function(e) {
+  document.getElementById('input-json-file').addEventListener('change', (e) => {
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = function(evt) {
+    reader.onload = (evt) => {
       try {
         const json = JSON.parse(evt.target.result);
         loadPayloadIntoStudio(json, null);
@@ -3022,16 +3022,16 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 
   // Open & decrypt existing encrypted index.html directly in local RAM
-  document.getElementById('btn-open-vault-html').addEventListener('click', function() {
+  document.getElementById('btn-open-vault-html').addEventListener('click', () => {
     document.getElementById('input-vault-html-file').click();
   });
 
-  document.getElementById('input-vault-html-file').addEventListener('change', function(e) {
+  document.getElementById('input-vault-html-file').addEventListener('change', (e) => {
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = function(evt) {
+    reader.onload = (evt) => {
       clearStudioError();
       const extracted = extractVaultFromHtml(evt.target.result);
       if (!extracted) {
@@ -3053,13 +3053,13 @@ document.addEventListener('DOMContentLoaded', function() {
     reader.readAsText(file);
   });
 
-  document.getElementById('btn-toggle-unlock-pass').addEventListener('click', function() {
+  document.getElementById('btn-toggle-unlock-pass').addEventListener('click', () => {
     const inp = document.getElementById('unlock-vault-passphrase');
     if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
   });
 
   document.getElementById('btn-cancel-unlock-vault').addEventListener('click', closeUnlockVaultModal);
-  document.getElementById('unlock-vault-modal').addEventListener('click', function(e) {
+  document.getElementById('unlock-vault-modal').addEventListener('click', (e) => {
     if (e.target && e.target.id === 'unlock-vault-modal') closeUnlockVaultModal();
   });
 
@@ -3090,7 +3090,7 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   document.getElementById('btn-confirm-unlock-vault').addEventListener('click', confirmUnlockVault);
-  document.getElementById('unlock-vault-passphrase').addEventListener('keydown', function(e) {
+  document.getElementById('unlock-vault-passphrase').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
       confirmUnlockVault();
@@ -3099,7 +3099,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   });
 
-  document.getElementById('btn-export-plaintext').addEventListener('click', function() {
+  document.getElementById('btn-export-plaintext').addEventListener('click', () => {
     const items = getCardsData();
     if (items.length === 0) {
       alert('Vault is empty. Add at least one credential card.');
@@ -3113,7 +3113,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   document.getElementById('btn-build-vault').addEventListener('click', handleBuildVault);
 
-  document.getElementById('btn-download-html').addEventListener('click', function() {
+  document.getElementById('btn-download-html').addEventListener('click', () => {
     if (!generatedHtml) {
       showStudioError('No vault generated yet.');
       return;
@@ -3122,24 +3122,24 @@ document.addEventListener('DOMContentLoaded', function() {
     triggerDownload('index.html', generatedHtml);
   });
 
-  document.getElementById('btn-copy-ciphertext').addEventListener('click', function() {
+  document.getElementById('btn-copy-ciphertext').addEventListener('click', () => {
     if (generatedCiphertextB64) {
       copyText(generatedCiphertextB64);
     }
   });
 
-  document.getElementById('btn-copy-ciphertext-chunks').addEventListener('click', function() {
+  document.getElementById('btn-copy-ciphertext-chunks').addEventListener('click', () => {
     if (generatedCiphertextB64) {
       const chunks = generatedCiphertextB64.match(/.{1,255}/g) || [];
-      copyText(chunks.map(function(c) { return '"' + c + '"'; }).join(' '));
+      copyText(chunks.map((c) => { return '"' + c + '"'; }).join(' '));
     }
   });
 
-  document.getElementById('btn-copy-dns-name').addEventListener('click', function() {
+  document.getElementById('btn-copy-dns-name').addEventListener('click', () => {
     copyText(document.getElementById('dns-record-name').innerText);
   });
 
-  document.getElementById('btn-copy-git-snippet').addEventListener('click', function() {
+  document.getElementById('btn-copy-git-snippet').addEventListener('click', () => {
     copyText(document.getElementById('code-git-snippet').innerText);
   });
 
@@ -3154,16 +3154,16 @@ document.addEventListener('DOMContentLoaded', function() {
   const tabGitContent = document.getElementById('tab-git-content');
 
   function selectTab(activeBtn, activeContent) {
-    [tabCfBtn, tabNetlifyBtn, tabVercelBtn, tabGitBtn].forEach(function(btn) { btn.classList.remove('active'); });
-    [tabCfContent, tabNetlifyContent, tabVercelContent, tabGitContent].forEach(function(c) { c.style.display = 'none'; });
+    [tabCfBtn, tabNetlifyBtn, tabVercelBtn, tabGitBtn].forEach((btn) => { btn.classList.remove('active'); });
+    [tabCfContent, tabNetlifyContent, tabVercelContent, tabGitContent].forEach((c) => { c.style.display = 'none'; });
     activeBtn.classList.add('active');
     activeContent.style.display = 'block';
   }
 
-  tabCfBtn.addEventListener('click', function() { selectTab(tabCfBtn, tabCfContent); });
-  tabNetlifyBtn.addEventListener('click', function() { selectTab(tabNetlifyBtn, tabNetlifyContent); });
-  tabVercelBtn.addEventListener('click', function() { selectTab(tabVercelBtn, tabVercelContent); });
-  tabGitBtn.addEventListener('click', function() { selectTab(tabGitBtn, tabGitContent); });
+  tabCfBtn.addEventListener('click', () => { selectTab(tabCfBtn, tabCfContent); });
+  tabNetlifyBtn.addEventListener('click', () => { selectTab(tabNetlifyBtn, tabNetlifyContent); });
+  tabVercelBtn.addEventListener('click', () => { selectTab(tabVercelBtn, tabVercelContent); });
+  tabGitBtn.addEventListener('click', () => { selectTab(tabGitBtn, tabGitContent); });
 
   function returnToEditView() {
     document.getElementById('view-deploy').style.display = 'none';
@@ -3172,7 +3172,7 @@ document.addEventListener('DOMContentLoaded', function() {
   document.getElementById('btn-back-to-edit').addEventListener('click', returnToEditView);
   document.getElementById('btn-back-to-edit-top').addEventListener('click', returnToEditView);
 
-  document.getElementById('btn-purge-and-lock').addEventListener('click', function() {
+  document.getElementById('btn-purge-and-lock').addEventListener('click', () => {
     if (!confirm('This will wipe all generated ciphertext and sensitive fields from browser memory. Proceed?')) return;
     generatedCiphertextB64 = null;
     generatedHtml = null;
@@ -3191,7 +3191,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const passEl = document.getElementById('passphrase');
     if (passEl) passEl.type = 'password';
     if (copiedDuringSession && navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(' ').catch(function() {});
+      navigator.clipboard.writeText(' ').catch(() => {});
       copiedDuringSession = false;
     }
     clearAll(true);

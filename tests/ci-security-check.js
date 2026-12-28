@@ -68,3 +68,37 @@ for (const rel of trackedFiles) {
   }
 }
 console.log('✓ Secret scan passed across all Git-tracked files.');
+
+// 4. Zero-dependency readability & formatting standard check (LF, no tabs, no trailing whitespace, EOF newline)
+const styleCheckedExts = new Set(['.js', '.mjs', '.sh', '.html', '.json', '.yml', '.yaml']);
+const styleExcluded = new Set(['tools/builder.html']);
+const styleErrors = [];
+for (const rel of trackedFiles) {
+  if (styleExcluded.has(rel)) continue;
+  const ext = path.extname(rel).toLowerCase();
+  if (!styleCheckedExts.has(ext)) continue;
+  const abs = path.join(REPO_ROOT, rel);
+  if (!fs.existsSync(abs) || fs.statSync(abs).isDirectory()) continue;
+  const content = fs.readFileSync(abs, 'utf8');
+  if (content.includes('\r\n')) {
+    styleErrors.push(`${rel}: contains CRLF line endings (expected LF)`);
+  }
+  if (content.length > 0 && !content.endsWith('\n')) {
+    styleErrors.push(`${rel}: missing trailing newline at EOF`);
+  }
+  const lines = content.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\t/.test(lines[i])) {
+      styleErrors.push(`${rel}:${i + 1}: leading tab indentation (expected 2 spaces)`);
+      break;
+    }
+    if (/[ \t]+$/.test(lines[i])) {
+      styleErrors.push(`${rel}:${i + 1}: trailing whitespace`);
+      break;
+    }
+  }
+}
+if (styleErrors.length > 0) {
+  throw new Error(`Readability/style check failed:\n  - ${styleErrors.join('\n  - ')}`);
+}
+console.log('✓ Formatting standard passed (LF, 2-space indent, no trailing whitespace, EOF newline).');

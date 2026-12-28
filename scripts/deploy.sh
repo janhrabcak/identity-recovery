@@ -63,7 +63,7 @@ read_env_var() {
 if [[ -n "$ENV_FILE" ]]; then
   DEPLOY_PROVIDER_ENV=$(read_env_var DEPLOY_PROVIDER "$ENV_FILE")
   RECOVERY_DOMAIN_ENV=$(read_env_var RECOVERY_DOMAIN "$ENV_FILE")
-  
+
   # Cloudflare
   CLOUDFLARE_API_TOKEN_ENV=$(read_env_var CLOUDFLARE_API_TOKEN "$ENV_FILE")
   CLOUDFLARE_ZONE_ID_ENV=$(read_env_var CLOUDFLARE_ZONE_ID "$ENV_FILE")
@@ -347,7 +347,7 @@ if [[ "$DEPLOY_MODE" == "DIRECT_UPLOAD" ]]; then
   DEPLOY_DIR=$(mktemp -d)
   trap 'rm -rf "$DEPLOY_DIR"' EXIT
   cp -r public/* "$DEPLOY_DIR/"
-  
+
   if [[ -f "vercel.json" ]]; then
     cp vercel.json "$DEPLOY_DIR/"
   fi
@@ -357,7 +357,7 @@ if [[ "$DEPLOY_MODE" == "DIRECT_UPLOAD" ]]; then
 
   ENCRYPT_PASSPHRASE="$PASSPHRASE" node scripts/encrypt.js -i "$PAYLOAD_FILE" --domain "$RECOVERY_DOMAIN" --embed-html "$DEPLOY_DIR/index.html"
   B64_CIPHERTEXT=$(grep -o 'const EMBEDDED_CIPHERTEXT = "[^"]*"' "$DEPLOY_DIR/index.html" | cut -d'"' -f2 || true)
-  
+
   echo -e "${C_GREEN}✓ Encryption complete (staged in ephemeral directory).${C_RESET}"
   echo -e "${C_GREEN}✓ Zero Git Persistence: public/index.html in Git remains untouched.${C_RESET}\n"
 else
@@ -435,7 +435,7 @@ if [[ "$DEPLOY_MODE" == "DIRECT_UPLOAD" ]]; then
     fi
     npx --yes vercel deploy "$DEPLOY_DIR" --prod --yes
   fi
-  
+
   echo -e "${C_GREEN}✓ Successfully published directly to ${DEPLOY_PROVIDER_UPPER} edge!${C_RESET}\n"
 
   echo -e "${C_BOLD}[6/7] Auditing Git cleanliness...${C_RESET}"
@@ -513,7 +513,7 @@ if [[ -n "$B64_CIPHERTEXT" ]]; then
 
   if [[ -n "$CLOUDFLARE_API_TOKEN" && -n "$CLOUDFLARE_ZONE_ID" ]]; then
     echo -e "\n${C_CYAN}${C_BOLD}Synchronizing Cloudflare DNS TXT Dead-Drop (${RECOVERY_DOMAIN})...${C_RESET}"
-    
+
     # Query existing TXT record ID
     ENCODED_DOMAIN=$(node -e "console.log(encodeURIComponent(process.argv[1]))" "$RECOVERY_DOMAIN")
     CF_QUERY_RES=$(curl -s -X GET \

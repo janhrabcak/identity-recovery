@@ -52,8 +52,8 @@ export function evaluatePassphraseEntropy(passphrase) {
     return res;
   }
   const normalized = normalizePassphrase(passphrase);
-  const words = normalized.split(' ').filter(function(w) { return w.length > 0; });
-  const unique = new Set(words.map(function(w) { return w.toLowerCase(); }));
+  const words = normalized.split(' ').filter((w) => w.length > 0);
+  const unique = new Set(words.map((w) => w.toLowerCase()));
 
   res.wordCount = words.length;
   res.charCount = normalized.length;
@@ -72,7 +72,7 @@ export function evaluatePassphraseEntropy(passphrase) {
     res.reason = 'Too many repeated words. Use distinct Diceware words to maintain entropy.';
     return res;
   }
-  if (words.some(function(w) { return w.length < 2; })) {
+  if (words.some((w) => w.length < 2)) {
     res.reason = 'Passphrase contains single-letter words. Diceware words should each be at least 2 characters.';
     return res;
   }
@@ -107,7 +107,7 @@ export function base64ToUint8Array(base64String) {
 
 async function pipeUint8ThroughStream(bytes, stream) {
   const writer = stream.writable.getWriter();
-  const writeDone = writer.write(bytes).then(function() { return writer.close(); });
+  const writeDone = writer.write(bytes).then(() => writer.close());
   const reader = stream.readable.getReader();
   const chunks = [];
   let total = 0;

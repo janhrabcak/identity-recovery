@@ -103,8 +103,8 @@ export async function encryptPayload(payload, passphrase, options = {}) {
 
 /**
  * Decrypts a base64 ciphertext using the passphrase (supports both v1 raw UTF-8 and v2 deflate-raw).
- * @param {string} base64Ciphertext 
- * @param {string} passphrase 
+ * @param {string} base64Ciphertext
+ * @param {string} passphrase
  * @returns {Promise<object>} Parsed payload object
  */
 export async function decryptPayload(base64Ciphertext, passphrase) {
