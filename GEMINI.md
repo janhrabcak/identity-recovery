@@ -75,5 +75,5 @@
 ---
 
 ## Mirroring & Synchronization Rule
-- `idrecoverykit-site` pulls `tools/builder.html` into `app/index.html` at build/deploy time via `scripts/sync-core.js` (`npm run sync`, gitignored in `idrecoverykit-site`) pinned to the exact core commit SHA across CI jobs.
+- `idrecoverykit-site` pulls `tools/builder.html` into `app/index.html` at build/deploy time via `scripts/sync-core.js` (`npm run sync`, gitignored in `idrecoverykit-site`) pinned to the exact core commit SHA across CI jobs, and automatically regenerates `demo.gif`, `social-preview.png`, `icon-192.png`, and `icon-512.png` on every push, PR, manual dispatch, and weekly Monday rebuild so GitHub README screencasts (`https://idrecoverykit.com/demo.gif`) never go stale after core UI changes.
 - For local verification across both repos, run `npm run build` in `identity-recovery`, `npm run sync` in `idrecoverykit-site`, and `npm test` in both repositories.

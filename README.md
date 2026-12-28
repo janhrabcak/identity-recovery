@@ -18,7 +18,7 @@ Stateless, zero-hardware emergency credential recovery protocol. Restore master 
 [![Deploy to Cloudflare Pages](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/janhrabcak/identity-recovery)
 
 <p align="center">
-  <img src="https://idrecoverykit.com/demo.gif" alt="Identity Recovery Protocol Web Builder Demo" width="800">
+  <img src="https://idrecoverykit.com/demo.gif" alt="ID Recovery Kit — Landing Page, Offline Vault Studio & Unlocked Recovery Terminal Demo" width="800">
 </p>
 
 ---
